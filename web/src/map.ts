@@ -36,6 +36,8 @@ export async function createMap(start: { center: [number, number]; zoom: number 
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Natural Earth" }), "bottom-right");
+  // On a phone the credits start folded behind their button; there is no room beside the time window.
+  if (innerWidth <= 760) map.once("idle", () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
   await new Promise<void>((done) => map.once("style.load", () => done()));
   // The missing street tiles are expected offline.
   map.on("error", (e) => console.debug("map:", e.error?.message));

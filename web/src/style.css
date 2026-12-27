@@ -41,10 +41,10 @@ h1 svg{width:32px;height:32px;flex:none}
 .presets button:not([aria-pressed=true]):hover{background:var(--raise)}
 .presets [aria-pressed=true],#time [aria-pressed=true]{background:var(--ink);color:var(--sea);border-color:var(--ink)}
 .summary{color:var(--soft);font-size:14px;margin-bottom:8px}
-details{border-top:1px solid var(--line)}
-summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;font-weight:550}
-summary::-webkit-details-marker{display:none}
-summary .n{margin-inline-start:auto;color:var(--soft);font-weight:400;font-size:14px;white-space:nowrap}
+#themes details{border-top:1px solid var(--line)}
+#themes summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;font-weight:550}
+#themes summary::-webkit-details-marker{display:none}
+#themes summary .n{margin-inline-start:auto;color:var(--soft);font-weight:400;font-size:14px;white-space:nowrap}
 .dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
 .all{color:var(--soft);font-size:14px;padding:4px 0 8px;text-decoration:underline;text-underline-offset:3px;min-height:36px}
 .lay{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;padding:9px 0;min-height:44px;cursor:pointer}

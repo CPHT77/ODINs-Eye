@@ -1,0 +1,65 @@
+# Reads all sources, builds the site and publishes it to GitHub Pages.
+# Change the first cron number set to refresh more or less often.
+name: Refresh and publish
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # The last good data of every source, so that one that fails keeps its place on the map.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: First run, start from the public archive
+        run: |
+          if [ ! -f data/manifest.json ]; then
+            mkdir -p data
+            for back in 0 1 2 3; do
+              day=$(date -u -d "-$back day" +%F)
+              if curl -fsSL "https://github.com/JohnnyTheTank/githubs-eye-view/releases/download/archive-${day%%-*}/data-$day.tar.gz" | tar xz -C data; then break; fi
+            done
+          fi
+      - run: npm run collect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: npm run data
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

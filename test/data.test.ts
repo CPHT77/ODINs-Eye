@@ -1,0 +1,51 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { GROUPS } from "../collector/lib/groups.ts";
+import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
+import { FEEDS } from "../web/src/live.ts";
+import { PRESETS } from "../web/src/themes.ts";
+
+const DATA = join(import.meta.dirname, "../web/public/data");
+const read = (f: string) => JSON.parse(readFileSync(join(DATA, f), "utf8"));
+const sources = readdirSync(join(import.meta.dirname, "../collector/sources")).filter((f) => !f.startsWith("_")).map((f) => f.slice(0, -3));
+
+describe("map files", () => {
+  it("keep position and order", () => {
+    const f = (x: number, y: number) => ({ type: "Feature" as const, geometry: { type: "Point", coordinates: [x, y] }, properties: { value: x } });
+    const back = decodeLayer(encodeLayer([f(12.5683, 55.6761), f(-70, -20)])).features;
+    expect(back.map((b) => b.geometry.coordinates)).toEqual([[12.5683, 55.6761], [-70, -20]]);
+    expect(back.map((b) => b.properties!.i)).toEqual([0, 1]);
+  });
+  it("feeds read an empty and a normal answer", () => {
+    const usgs = FEEDS.find((x) => x.id === "live-usgs")!;
+    expect(usgs.read({ features: [] })).toEqual([]);
+    const [q] = usgs.read({ features: [{ geometry: { coordinates: [1, 2, 3] }, properties: { place: "x", mag: null, time: 60_000 } }] });
+    expect(q).toMatchObject({ at: [1, 2], t: 1, d: { title: "x", label: undefined } });
+  });
+});
+
+// Needs `npm run data`.
+describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
+  const { layers } = read("layers.json");
+  it("has every source in exactly one layer", () => {
+    const ids = layers.flatMap((l: any) => l.sources.map((s: any) => s.id));
+    expect([...ids].sort()).toEqual([...sources].sort());
+    expect(GROUPS.flatMap((g) => g.members).filter((m) => !sources.includes(m))).toEqual([]);
+  });
+  it("has positions, times and details for every item", () => {
+    for (const l of layers) {
+      if (!l.count) continue;
+      const m = read(`m/${l.id}.json`);
+      expect(m.n, l.id).toBe(l.count);
+      if (m.t) expect(m.t.length, l.id).toBe(l.count);
+      let n = 0;
+      for (let k = 0; k * DETAIL_CHUNK < l.count; k++) n += read(`d/${l.id}-${k}.json`).length;
+      expect(n, l.id).toBe(l.count);
+    }
+  });
+  it("offers views made of layers that exist", () => {
+    const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);
+    expect(PRESETS.flatMap((p) => p.layers ?? []).filter((id) => !known.has(id))).toEqual([]);
+  });
+});

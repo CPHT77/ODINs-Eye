@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ODIN's EYE</title>
+<meta name="claude:search" content="A world map and dashboard for open-source intelligence. Switch on layers such as GPS jamming, shadow-fleet ships, earthquakes, outages and conflict events, tap an item for its source, and see what is in view. Dark slate globe with coloured dots, similar to a situation-room map.">
+<meta name="description" content="Open-source intelligence on one map: airspace, ships, conflict, outages, quakes and hundreds more layers, each linked to its source.">
+<meta name="theme-color" content="#161b1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ODIN's EYE">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+</head>
+<body data-tab="map">
+<div id="map" role="region" aria-label="World map"></div>
+
+<header id="top">
+  <h1><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24 24 8l20 16-20 16Z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 16v16M24 20l6-4M24 26l6-4" stroke="var(--ochre)" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>ODIN's EYE</h1>
+  <div class="find">
+    <input id="find" type="search" placeholder="Find a place or a layer" aria-label="Find a place or a layer" autocomplete="off" enterkeyhint="search">
+    <div id="found" hidden></div>
+  </div>
+</header>
+
+<aside id="layers" class="panel" aria-label="Layers">
+  <div class="presets" id="presets" role="group" aria-label="Ready-made views"></div>
+  <p class="summary" id="on-summary"></p>
+  <div id="themes"></div>
+</aside>
+
+<aside id="dash" class="panel" aria-label="Dashboard">
+  <section id="card" hidden aria-live="polite"></section>
+  <section class="figures" id="figures"></section>
+  <section>
+    <h2>In view</h2>
+    <div id="inview"></div>
+  </section>
+  <section>
+    <h2>Live feeds</h2>
+    <ul id="live"></ul>
+  </section>
+  <section>
+    <h2>Latest</h2>
+    <label class="check"><input type="checkbox" id="latest-here"> Only what is in view</label>
+    <ol id="latest"></ol>
+  </section>
+</aside>
+
+<section id="sources" class="panel" aria-label="Sources" hidden>
+  <div class="bar"><h2>Sources</h2><button id="sources-close" class="plain">Close</button></div>
+  <p id="sources-summary"></p>
+  <div class="tools">
+    <input id="sources-find" type="search" placeholder="Search sources" aria-label="Search sources">
+    <select id="sources-status" aria-label="Status"><option value="">Every status</option><option value="ok">Working</option><option value="held">Held back</option><option value="empty">Nothing to report</option><option value="error">Failing</option></select>
+  </div>
+  <div id="sources-list"></div>
+</section>
+
+<div id="time" role="group" aria-label="Time window"></div>
+<div id="mapbtns">
+  <button id="zoom-in" aria-label="Zoom in">+</button>
+  <button id="zoom-out" aria-label="Zoom out">−</button>
+  <button id="proj" aria-label="Switch between globe and flat map">Flat</button>
+  <button id="share" aria-label="Copy a link to this view">Link</button>
+</div>
+
+<nav id="tabs" aria-label="Views">
+  <button data-go="map">Map</button><button data-go="layers">Layers</button><button data-go="dash">Dashboard</button><button data-go="sources">Sources</button>
+</nav>
+<div id="toast" role="status"></div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

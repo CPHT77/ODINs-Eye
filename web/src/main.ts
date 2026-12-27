@@ -1,0 +1,487 @@
+import "@fontsource-variable/familjen-grotesk/wght.css";
+import "@fontsource-variable/schibsted-grotesk/wght.css";
+import "./style.css";
+import type { Theme } from "../../collector/lib/themes.ts";
+import { FEEDS, startLive } from "./live.ts";
+import { addBase, addThemes, createMap, drawTheme, type Hit, pick, setSince, viewTest } from "./map.ts";
+import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue } from "./store.ts";
+import { PRESETS, THEMES } from "./themes.ts";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** Builds an element. Text always goes in as text: titles and links come from hundreds of strangers' files. */
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string | null | undefined | false)[]) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === false) continue;
+    if (k === "color") e.style.setProperty("--c", v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : String(v));
+  }
+  e.append(...kids.filter((k): k is Node | string => !!k));
+  return e;
+}
+const num = (n: number) => n.toLocaleString("en-GB");
+const web = (u: unknown): string | undefined => (typeof u === "string" && /^https?:\/\//i.test(u) ? u : undefined);
+const link = (u: string, text: string) => h("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, text);
+const ago = (ms: number) => {
+  const m = Math.round((Date.now() - ms) / 60_000);
+  if (m < 0) return new Date(ms).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} days ago`;
+};
+const terms = (s?: string) => (!s || s === "unspecified" ? undefined : s.replace("repo unspecified", "repository states no licence"));
+const framed = window.self !== window.top;
+const phone = matchMedia("(max-width: 760px)");
+const KEY = "odins-eye:v1";
+const themeIds = Object.keys(THEMES) as Theme[];
+
+let since = 0;
+let hours = 0;
+let places: Awaited<ReturnType<typeof addBase>> | undefined;
+let recent: { l: string; i: number; t: number; title?: string; label?: string; at: [number, number] }[] = [];
+
+// ---------- where to start: the link, else the last visit, else the Watch view ----------
+interface State { c: [number, number]; z: number; on: string[]; h: number }
+function readState(): Partial<State> {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (q.has("on")) {
+    const [z, lat, lon] = (q.get("at") ?? "").split("/").map(Number);
+    return {
+      on: (q.get("on") ?? "").split(",").filter(Boolean),
+      h: Number(q.get("h")) || 0,
+      ...([z, lat, lon].every(Number.isFinite) && Math.abs(lat) <= 90 && { z, c: [lon, lat] as [number, number] }),
+    };
+  }
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+const first = readState();
+const map = await createMap({ center: first.c ?? [28, 38], zoom: first.z ?? (phone.matches ? 1.35 : 2.3) });
+if (!phone.matches) map.setPadding({ left: 340, right: 340, top: 0, bottom: 0 });
+addThemes(map);
+
+const linkState = () => {
+  const c = map.getCenter();
+  return `#at=${map.getZoom().toFixed(2)}/${c.lat.toFixed(3)}/${c.lng.toFixed(3)}&on=${[...active].join(",")}${hours ? `&h=${hours}` : ""}`;
+};
+function save() {
+  const c = map.getCenter();
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), on: [...active], h: hours }));
+  } catch {}
+  if (!framed && active.size <= 60) history.replaceState(null, "", linkState());
+  else if (!framed) history.replaceState(null, "", location.pathname + location.search);
+}
+
+// ---------- panels ----------
+function go(tab: string) {
+  document.body.dataset.tab = tab === "sources" ? "map" : tab;
+  $("sources").hidden = tab !== "sources";
+  for (const b of $("tabs").querySelectorAll("button")) {
+    if (b.dataset.go === (tab === "item" ? "map" : tab)) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  if (tab === "sources") drawSources();
+}
+$("tabs").addEventListener("click", (e) => {
+  const to = (e.target as HTMLElement).dataset.go;
+  if (to) {
+    closeCard();
+    go(to);
+  }
+});
+$("sources-close").addEventListener("click", () => go("map"));
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("sources").hidden) go("map");
+  else closeCard();
+});
+let toastTimer = 0;
+function toast(text: string) {
+  $("toast").textContent = text;
+  $("toast").classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => $("toast").classList.remove("on"), 2600);
+}
+
+// ---------- layers ----------
+async function setOn(ids: string[], on: boolean) {
+  const touched = new Set<Theme>();
+  const failed: string[] = [];
+  for (const id of ids) {
+    if (!byId.has(id)) continue;
+    if (on) active.add(id);
+    else active.delete(id);
+    touched.add(byId.get(id)!.theme);
+  }
+  marks();
+  if (on) {
+    const queue = ids.filter((id) => byId.has(id) && !loaded.has(id));
+    const many = queue.length > 40;
+    let done = 0;
+    await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        for (let id = queue.shift(); id; id = queue.shift()) {
+          await load(id).catch(() => failed.push(id!));
+          if (many && ++done % 20 === 0) toast(`${done} layers loaded`);
+        }
+      }),
+    );
+  }
+  for (const id of failed) active.delete(id);
+  if (failed.length) toast(`${failed.length} ${failed.length === 1 ? "layer" : "layers"} could not be loaded`);
+  for (const t of touched) drawTheme(map, t);
+  marks();
+  dashboard();
+  save();
+}
+async function only(ids: string[]) {
+  const want = new Set(ids);
+  await setOn([...active].filter((id) => !want.has(id)), false);
+  await setOn(ids.filter((id) => !active.has(id)), true);
+}
+const presetIds = (p: (typeof PRESETS)[number]) =>
+  layers.filter((l) => (p.layers ? p.layers.includes(l.id) : p.themes ? p.themes.includes(l.theme) : true)).map((l) => l.id);
+
+function drawLayers() {
+  $("presets").replaceChildren(
+    ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => only(presetIds(p)) }, p.name)),
+  );
+  const open = new Set([...$("themes").querySelectorAll("details[open]")].map((d) => (d as HTMLElement).dataset.theme));
+  $("themes").replaceChildren(
+    ...themeIds.map((t) => {
+      const list = layers.filter((l) => l.theme === t).sort((a, b) => a.name.localeCompare(b.name));
+      const box = h("details", { "data-theme": t, open: open.has(t) },
+        h("summary", {}, h("span", { class: "dot", color: THEMES[t].color }), THEMES[t].name, h("span", { class: "n" })));
+      const fill = () => {
+        if (box.childElementCount > 1) return;
+        box.append(
+          h("button", { class: "all", onclick: () => {
+            const ids = list.map((l) => l.id);
+            setOn(ids, !ids.every((id) => active.has(id)));
+          } }, "Turn all on or off"),
+          ...list.map((l) => h("label", { class: "lay" },
+            h("input", { type: "checkbox", "data-layer": l.id, color: THEMES[t].color, onchange: (e: Event) => setOn([l.id], (e.target as HTMLInputElement).checked) }),
+            h("span", {}, l.name, h("small", {}, l.live ? `Read ${l.live.every}` : l.description)),
+            h("span", { class: "n", "data-count": l.id }, num(l.count)))),
+        );
+        marks();
+      };
+      box.addEventListener("toggle", fill);
+      if (open.has(t)) fill();
+      return box;
+    }),
+  );
+  marks();
+}
+/** Brings ticks, counts and pressed buttons in line with what is on. */
+function marks() {
+  for (const i of $("themes").querySelectorAll<HTMLInputElement>("[data-layer]")) i.checked = active.has(i.dataset.layer!);
+  for (const n of $("themes").querySelectorAll<HTMLElement>("[data-count]")) n.textContent = num(byId.get(n.dataset.count!)?.count ?? 0);
+  for (const d of $("themes").querySelectorAll<HTMLElement>("details")) {
+    const list = layers.filter((l) => l.theme === d.dataset.theme);
+    d.querySelector(".n")!.textContent = `${list.filter((l) => active.has(l.id)).length} of ${list.length}`;
+  }
+  for (const b of $("presets").querySelectorAll("button")) {
+    const ids = presetIds(PRESETS.find((p) => p.id === b.dataset.preset)!);
+    b.setAttribute("aria-pressed", String(ids.length === active.size && ids.every((id) => active.has(id))));
+  }
+  $("on-summary").textContent = `${num(active.size)} of ${num(layers.length)} layers on`;
+}
+
+// ---------- time window ----------
+const WINDOWS: [number, string][] = [[0, "Any time"], [24, "24 hours"], [168, "7 days"], [720, "30 days"]];
+function setHours(to: number) {
+  hours = to;
+  since = to ? Math.round(Date.now() / 60_000) - to * 60 : 0;
+  setSince(map, since);
+  $("time").replaceChildren(
+    ...WINDOWS.map(([n, name]) => h("button", { "aria-pressed": String(n === hours), onclick: () => {
+      setHours(n);
+      dashboard();
+      save();
+      if (n) toast("Showing only items that carry a time");
+    } }, name)),
+  );
+}
+
+// ---------- dashboard ----------
+function dashboard() {
+  const sees = viewTest(map);
+  const perTheme = new Map<Theme, number>();
+  let shown = 0;
+  for (const id of active) {
+    const d = loaded.get(id);
+    if (!d) continue;
+    const theme = byId.get(id)!.theme;
+    let n = 0;
+    for (let i = 0; i < d.lon.length; i++) if ((!since || (d.time[i] ?? 0) >= since) && sees(d.lon[i], d.lat[i])) n++;
+    shown += n;
+    perTheme.set(theme, (perTheme.get(theme) ?? 0) + n);
+  }
+  const all = layers.filter((l) => !l.live).flatMap((l) => l.sources);
+  const good = all.filter((s) => s.status === "ok").length;
+  const fresh = [...active].reduce((a, id) => a + (byId.get(id)?.fresh ?? 0), 0);
+  const fig = (n: string, text: string) => h("div", {}, h("b", {}, n), h("span", {}, text));
+  $("figures").replaceChildren(
+    fig(num(shown), "items in view"),
+    fig(num(fresh), "new since yesterday"),
+    h("button", { onclick: () => go("sources") }, h("b", {}, `${good} of ${all.length}`), h("span", {}, "sources working")),
+    fig(ago(Date.parse(generatedAt)).replace(" ago", ""), "since the last refresh"),
+  );
+  const rows = [...perTheme].filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  const max = rows[0]?.[1] ?? 1;
+  $("inview").replaceChildren(
+    ...(rows.length
+      ? rows.map(([t, n]) => {
+          const bar = h("i", { color: THEMES[t].color });
+          bar.style.width = `${(n / max) * 100}%`;
+          return h("div", { class: "row" }, h("span", {}, THEMES[t].name), h("span", {}, num(n)), bar);
+        })
+      : [h("p", { class: "empty" }, active.size ? "Nothing from these layers here. Zoom out or pick another time window." : "No layers are on. Choose a view such as Watch.")]),
+  );
+  drawLatest(sees);
+}
+function drawLatest(sees = viewTest(map)) {
+  const here = $<HTMLInputElement>("latest-here").checked;
+  const live = [...active].filter((id) => byId.get(id)?.live && id !== "live-iss" && loaded.has(id)).flatMap((id) => {
+    const d = loaded.get(id)!;
+    return d.time.map((t, i) => ({ l: id, i, t, title: d.details![i].title, label: d.details![i].label, at: [d.lon[i], d.lat[i]] as [number, number] }));
+  });
+  const perLayer = new Map<string, number>();
+  const cap = active.size > 3 ? 4 : 15;
+  const list = [...live, ...recent]
+    .filter((r) => active.has(r.l) && r.t >= since && (!here || sees(...r.at)))
+    .sort((a, b) => b.t - a.t)
+    .filter((r) => {
+      const n = (perLayer.get(r.l) ?? 0) + 1;
+      perLayer.set(r.l, n);
+      return n <= cap;
+    })
+    .slice(0, 40);
+  $("latest").replaceChildren(
+    ...(list.length
+      ? list.map((r) => {
+          const l = byId.get(r.l)!;
+          return h("li", {}, h("button", { onclick: () => show([{ l: r.l, i: r.i }], 0, true) },
+            h("span", { class: "dot", color: THEMES[l.theme].color }),
+            h("span", {}, [r.title ?? l.name, r.label].filter(Boolean).join(" · ")),
+            h("small", {}, `${l.name}, ${ago(r.t * 60_000)}`)));
+        })
+      : [h("li", { class: "empty" }, "No dated items for these layers.")]),
+  );
+}
+$("latest-here").addEventListener("change", () => drawLatest());
+function drawLive() {
+  $("live").replaceChildren(
+    ...FEEDS.map((f) => {
+      const l = byId.get(f.id)!;
+      const state = l.live?.checked ? ago(l.live.checked) : l.live?.ok === false ? "not reachable" : "connecting";
+      return h("li", {}, h("span", { class: "dot", color: THEMES[f.theme].color }), f.name, h("small", {}, state));
+    }),
+  );
+}
+
+// ---------- one item ----------
+let hits: Hit[] = [];
+let shownAt = 0;
+let turn = 0;
+function closeCard() {
+  turn++;
+  $("card").hidden = true;
+  (map.getSource("picked") as any)?.setData({ type: "FeatureCollection", features: [] });
+  if (document.body.dataset.tab === "item") go("map");
+}
+async function show(list: Hit[], k: number, fly = false) {
+  hits = list;
+  shownAt = k;
+  const mine = ++turn;
+  const { l: id, i } = list[k];
+  const layer = byId.get(id)!;
+  let d: Record<string, any>;
+  try {
+    await load(id);
+    d = await details(id, i);
+  } catch {
+    toast("The details could not be loaded");
+    return;
+  }
+  if (mine !== turn) return;
+  const own = loaded.get(id)!;
+  const at: [number, number] = [own.lon[i], own.lat[i]];
+  const src = layer.sources[d._s ?? 0] ?? layer.sources[0];
+  const feed = FEEDS.find((f) => f.id === id);
+  const url = web(d.url);
+  const img = web(d.image);
+  const pic = h("div");
+  const card = $("card");
+  card.replaceChildren(h("div", {},
+    h("div", { class: "bar" },
+      list.length > 1
+        ? h("span", {}, h("button", { class: "plain", "aria-label": "Previous item", onclick: () => show(hits, (shownAt + hits.length - 1) % hits.length) }, "←"),
+            ` ${k + 1} of ${list.length} here `,
+            h("button", { class: "plain", "aria-label": "Next item", onclick: () => show(hits, (shownAt + 1) % hits.length) }, "→"))
+        : h("span"),
+      h("button", { class: "plain", onclick: closeCard }, "Close")),
+    h("p", { class: "of" }, h("span", { class: "dot", color: THEMES[layer.theme].color }), layer.name),
+    h("h3", {}, String(d.title ?? layer.name)),
+    (d.label ?? d.value) !== undefined && h("p", { class: "val" }, String(d.label ?? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}`)),
+    h("dl", {},
+      ...[
+        ["Time", d.time && !Number.isNaN(Date.parse(d.time)) ? `${new Date(d.time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} (${ago(Date.parse(d.time))})` : undefined],
+        ...Object.entries(d.extra ?? {}),
+        ["Position", `${at[1].toFixed(3)}, ${at[0].toFixed(3)}`],
+      ].filter(([, v]) => v !== undefined && v !== null && v !== "").flatMap(([key, v]) => [h("dt", {}, String(key).replaceAll("_", " ")), h("dd", {}, String(v))])),
+    img && pic,
+    url && h("p", {}, link(url, "Open the original")),
+    h("p", { class: "prov" }, "Source: ", feed ? link(feed.site, feed.credit) : link(`https://github.com/${src.repo}`, src.repo),
+      feed ? "." : `. Terms: ${terms(src.license) ?? "not stated"}. `, src.upstreamAt ? `Source changed ${ago(Date.parse(src.upstreamAt))}.` : ""),
+  ));
+  // A camera's picture comes from its operator, so only on request.
+  if (img) pic.append(h("button", { class: "plain", onclick: () => pic.replaceChildren(h("img", { src: img, alt: `Current picture: ${d.title ?? layer.name}`, referrerpolicy: "no-referrer" })) }, "Load the live picture"));
+  card.hidden = false;
+  $("dash").scrollTop = 0;
+  if (phone.matches) go("item");
+  (map.getSource("picked") as any).setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: at } });
+  if (fly) flyTo(at, Math.max(map.getZoom(), 5));
+}
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+function flyTo(center: [number, number], zoom: number) {
+  const offset: [number, number] = document.body.dataset.tab === "item" ? [0, -innerHeight * 0.22] : [0, 0];
+  if (still.matches) map.jumpTo({ center, zoom });
+  else map.flyTo({ center, zoom, offset, duration: 1400 });
+}
+map.on("click", (e) => {
+  $("found").hidden = true;
+  const found = pick(map, e.point, phone.matches ? 14 : 6);
+  if (found.length) show(found, 0);
+  else closeCard();
+});
+if (!phone.matches) map.on("mousemove", (e) => {
+  map.getCanvas().style.cursor = pick(map, e.point, 4).length ? "pointer" : "";
+});
+
+// ---------- find a place or a layer (nothing leaves the page) ----------
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+function find() {
+  const q = plain($<HTMLInputElement>("find").value.trim());
+  const box = $("found");
+  if (q.length < 2) {
+    box.hidden = true;
+    return;
+  }
+  const pickIt = (what: string, sub: string, act: () => void) =>
+    h("button", { onclick: () => { box.hidden = true; $<HTMLInputElement>("find").value = ""; closeCard(); go("map"); act(); } }, what, h("small", {}, sub));
+  const starts = (a: string, b: string) => Number(plain(b).startsWith(q)) - Number(plain(a).startsWith(q));
+  const country = (places?.countries ?? []).filter((c) => plain(c[0]).includes(q)).sort((a, b) => starts(a[0], b[0])).slice(0, 3)
+    .map((c) => pickIt(c[0], "Country", () => flyTo([c[1], c[2]], 4.5)));
+  const city = (places?.cities ?? []).filter((c) => plain(c[0]).startsWith(q) || (c[5] && plain(c[5]).startsWith(q))).slice(0, 4)
+    .map((c) => pickIt(c[0], `City in ${new Intl.DisplayNames("en", { type: "region" }).of(c[4])}`, () => flyTo([c[1], c[2]], 9)));
+  const lay = layers.filter((l) => plain(`${l.name} ${l.description} ${l.sources.map((s) => `${s.name} ${s.repo}`).join(" ")}`).includes(q))
+    .sort((a, b) => Number(plain(b.name).includes(q)) - Number(plain(a.name).includes(q))).slice(0, 8)
+    .map((l) => pickIt(l.name, `Layer, ${num(l.count)} items${active.has(l.id) ? ", already on" : ""}`, () => { setOn([l.id], true); toast(`${l.name} is on`); }));
+  const all = [...country, ...city, ...lay];
+  box.replaceChildren(...(all.length ? all : [h("p", { class: "empty", style: "padding:12px" }, "Nothing found. Search knows countries, cities above 75,000 people and layers.")]));
+  box.hidden = false;
+}
+$("find").addEventListener("input", find);
+$("find").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") ($("found").querySelector("button") as HTMLElement)?.click();
+  if (e.key === "Escape") $("found").hidden = true;
+});
+
+// ---------- every source ----------
+const STATUS: Record<string, string> = { ok: "Working", held: "Held back", empty: "Nothing to report", error: "Failing" };
+function drawSources() {
+  const q = plain($<HTMLInputElement>("sources-find").value.trim());
+  const st = $<HTMLSelectElement>("sources-status").value;
+  const all = layers.filter((l) => !l.live).flatMap((l) => l.sources.map((s) => ({ s, l })));
+  const list = all
+    .filter(({ s, l }) => (!st || s.status === st) && (!q || plain(`${s.name} ${s.repo} ${s.license ?? ""} ${l.name}`).includes(q)))
+    .sort((a, b) => a.s.name.localeCompare(b.s.name));
+  $("sources-summary").textContent = `${num(list.length)} of ${num(all.length)} sources. A failing source keeps its last good data on the map. Terms are what each repository states; some allow non-commercial use only.`;
+  $("sources-list").replaceChildren(
+    ...list.map(({ s, l }) => h("div", { class: "src" },
+      h("div", {}, h("strong", {}, s.name), h("small", {}, `In ${l.name}`)),
+      h("div", {}, link(`https://github.com/${s.repo}`, s.repo), h("small", {}, terms(s.license) ?? "Terms not stated")),
+      h("span", { class: "n" }, num(s.count)),
+      h("div", { class: `st-${s.status}` }, STATUS[s.status], h("small", {}, s.updatedAt ? `Read ${ago(Date.parse(s.updatedAt))}` : ""))),
+    ),
+  );
+}
+$("sources-find").addEventListener("input", drawSources);
+$("sources-status").addEventListener("change", drawSources);
+
+// ---------- map buttons ----------
+$("zoom-in").addEventListener("click", () => map.zoomIn());
+$("zoom-out").addEventListener("click", () => map.zoomOut());
+$("proj").addEventListener("click", () => {
+  const flat = map.getProjection()?.type === "globe";
+  map.setProjection({ type: flat ? "mercator" : "globe" });
+  $("proj").textContent = flat ? "Globe" : "Flat";
+  dashboard();
+});
+$("share").hidden = framed;
+$("share").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(location.origin + location.pathname + linkState());
+    toast("Link copied");
+  } catch {
+    toast("The link could not be copied");
+  }
+});
+
+// ---------- start ----------
+type Cat = { generatedAt: string; layers: Layer[] };
+const readRecent = () => getJson<typeof recent>("recent.json", true).then((r) => { recent = r; }, () => {});
+go("map");
+const cat = await getJson<Cat>("layers.json", true).catch(() => null);
+if (cat) {
+  setCatalogue(cat.generatedAt, cat.layers);
+  startLive((id) => {
+    if (active.has(id)) {
+      drawTheme(map, byId.get(id)!.theme);
+      dashboard();
+    }
+    marks();
+    drawLive();
+  });
+  drawLayers();
+  drawLive();
+  setHours(WINDOWS.some(([n]) => n === first.h) ? first.h! : 0);
+  const wanted = first.on ?? presetIds(PRESETS[0]);
+  addBase(map).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
+  readRecent().then(() => drawLatest());
+  await setOn(wanted, true);
+} else toast("The data could not be loaded. Check the connection and reload.");
+
+let settle = 0;
+map.on("moveend", () => {
+  clearTimeout(settle);
+  settle = window.setTimeout(() => { dashboard(); save(); }, 120);
+});
+
+/** New data on the site replaces what is on screen, without a reload. */
+async function refresh() {
+  if (document.hidden) return;
+  const next = await getJson<Cat>("layers.json", true).catch(() => null);
+  if (next && next.generatedAt !== generatedAt) {
+    setCatalogue(next.generatedAt, next.layers);
+    forget();
+    await readRecent();
+    closeCard();
+    drawLayers();
+    await setOn([...active].filter((id) => byId.has(id)), true);
+    toast("New data is in");
+  }
+}
+setInterval(refresh, 10 * 60_000);
+setInterval(() => { drawLive(); if (hours) setHours(hours); }, 60_000);
+document.addEventListener("visibilitychange", refresh);
+
+if (!framed && import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

@@ -27,16 +27,16 @@ const minutes = (ms: number) => Math.round(ms / 60_000);
 export const FEEDS: Feed[] = [
   {
     id: "live-usgs",
-    name: "Earthquakes, minute by minute",
+    name: "Major earthquakes, minute by minute",
     theme: "hazards",
-    about: "Every earthquake the USGS recorded in the past day.",
+    about: "Earthquakes of magnitude 6 and up that the USGS recorded in the past day.",
     url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
     site: "https://earthquake.usgs.gov/earthquakes/map/",
     credit: "U.S. Geological Survey, public domain",
     seconds: 60,
     every: "every minute",
     read: (b) =>
-      b.features.map((f: any) => ({
+      b.features.filter((f: any) => f.properties.mag >= 6).map((f: any) => ({
         at: f.geometry.coordinates.slice(0, 2),
         t: minutes(f.properties.time),
         v: Math.max(0, Math.min(1, (f.properties.mag ?? 0) / 7)),
@@ -48,60 +48,6 @@ export const FEEDS: Feed[] = [
           extra: { "Depth (km)": f.geometry.coordinates[2], Tsunami: f.properties.tsunami ? "yes" : undefined },
         },
       })),
-  },
-  {
-    id: "live-iss",
-    name: "International Space Station",
-    theme: "space",
-    about: "Where the station is right now.",
-    url: "https://api.wheretheiss.at/v1/satellites/25544",
-    site: "https://wheretheiss.at/",
-    credit: "wheretheiss.at",
-    seconds: 15,
-    every: "every 15 seconds",
-    read: (b) => [
-      {
-        at: [b.longitude, b.latitude],
-        t: minutes(b.timestamp * 1000),
-        v: 1,
-        d: {
-          title: "International Space Station",
-          time: new Date(b.timestamp * 1000).toISOString(),
-          extra: { "Altitude (km)": Math.round(b.altitude), "Speed (km/h)": Math.round(b.velocity) },
-        },
-      },
-    ],
-  },
-  {
-    id: "live-events",
-    name: "Open natural events (NASA)",
-    theme: "hazards",
-    about: "Wildfires, storms, volcanoes and ice that NASA's EONET lists as ongoing.",
-    url: "https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&days=20",
-    site: "https://eonet.gsfc.nasa.gov/",
-    credit: "NASA Earth Observatory Natural Event Tracker",
-    seconds: 1800,
-    every: "every 30 minutes",
-    read: (b) => {
-      // A moving storm has one entry per position; keep its newest.
-      const newest = new Map<string, any>();
-      for (const f of b.features) {
-        if (f.geometry?.type !== "Point") continue;
-        const old = newest.get(f.properties.id);
-        if (!old || Date.parse(f.properties.date) > Date.parse(old.properties.date)) newest.set(f.properties.id, f);
-      }
-      return [...newest.values()].map((f) => ({
-        at: f.geometry.coordinates.slice(0, 2),
-        t: minutes(Date.parse(f.properties.date)) || 0,
-        v: 0.5,
-        d: {
-          title: f.properties.title,
-          label: f.properties.categories?.[0]?.title,
-          time: f.properties.date,
-          url: f.properties.sources?.[0]?.url,
-        },
-      }));
-    },
   },
 ];
 

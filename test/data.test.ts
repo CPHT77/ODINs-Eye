@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { Gazetteer } from "../collector/lib/gazetteer.ts";
 import { GROUPS } from "../collector/lib/groups.ts";
 import { lastLines, ship } from "../collector/sources/danish-waters-ships.ts";
+import { firstCountry, headline, major } from "../collector/sources/major-cyber-attacks.ts";
+import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { FEEDS } from "../web/src/live.ts";
@@ -64,6 +66,17 @@ describe("impact", () => {
   });
 });
 
+describe("cyber attacks", () => {
+  it("keeps large attacks and finds their country", () => {
+    const row = (sector: string, severity: string, event = "Orlen hit by an attack", attack_type = "") => major({ sector, severity, event, attack_type });
+    expect([row("Infrastructure", "3"), row("Government", "4"), row("Travel & identity", "5")]).toEqual([true, true, true]);
+    expect([row("Government", "3"), row("Retail & consumer", "5"), row("Banking", "5", "Bank down", "IT outage (not an attack)")]).toEqual([false, false, false]);
+    expect([firstCountry("US (17+ states)"), firstCountry("Global (US / Japan)"), firstCountry("Poland / Lithuania"), firstCountry("Italy & Switzerland")]).toEqual(["US", undefined, "Poland", "Italy"]);
+    expect(headline("NBC: a network was hacked")).toBe("NBC: a network was hacked");
+    expect(headline("word ".repeat(40)).length).toBeLessThanOrEqual(100);
+  });
+});
+
 describe("map files", () => {
   it("keep position and order", () => {
     const f = (x: number, y: number) => ({ type: "Feature" as const, geometry: { type: "Point", coordinates: [x, y] }, properties: { value: x } });
@@ -74,17 +87,18 @@ describe("map files", () => {
   it("feeds read an empty and a normal answer", () => {
     const usgs = FEEDS.find((x) => x.id === "live-usgs")!;
     expect(usgs.read({ features: [] })).toEqual([]);
-    const [q] = usgs.read({ features: [{ geometry: { coordinates: [1, 2, 3] }, properties: { place: "x", mag: null, time: 60_000 } }] });
-    expect(q).toMatchObject({ at: [1, 2], t: 1, d: { title: "x", label: undefined } });
+    const [q] = usgs.read({ features: [{ geometry: { coordinates: [1, 2, 3] }, properties: { place: "x", mag: 6.1, time: 60_000 } }, { geometry: { coordinates: [1, 2, 3] }, properties: { mag: 4 } }] });
+    expect(q).toMatchObject({ at: [1, 2], t: 1, d: { title: "x", label: "M6.1" } });
   });
 });
 
 // Needs `npm run data`.
 describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
   const { layers, v } = read("layers.json");
-  it("has every source in exactly one layer", () => {
+  it("has every source in focus in exactly one layer", () => {
     const ids = layers.flatMap((l: any) => l.sources.map((s: any) => s.id));
-    expect([...ids].sort()).toEqual([...sources].sort());
+    expect([...ids].sort()).toEqual(sources.filter(inFocus(GROUPS)).sort());
+    expect(layers.map((l: any) => l.id).sort()).toEqual(Object.keys(FOCUS).sort());
     expect(GROUPS.flatMap((g) => g.members).filter((m) => !sources.includes(m))).toEqual([]);
   });
   it("has positions, times and details for every item", () => {
@@ -103,8 +117,14 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
     expect(brief).toHaveLength(4);
     for (const b of brief) for (const x of b.items) expect(x.i, b.name).toBeLessThan(layers.find((l: any) => l.id === x.l).count);
   });
+  it("leaves out what matters less than the layer asks for", () => {
+    for (const l of layers) {
+      const { least } = FOCUS[l.id];
+      if (least && l.count) expect(Math.min(...read(`m/${l.id}.${l.v}.json`).p), l.id).toBeGreaterThanOrEqual(least);
+    }
+  });
   it("has impact rules for layers that exist", () => {
-    const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);
+    const known = new Set([...GROUPS.map((g) => g.id), ...sources, ...FEEDS.map((f) => f.id)]);
     expect(Object.keys(RULES).filter((id) => !known.has(id))).toEqual([]);
   });
   it("offers views made of layers that exist", () => {

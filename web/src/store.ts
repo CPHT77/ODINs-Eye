@@ -39,7 +39,7 @@ export function setCatalogue(at: string, v: string, list: Layer[]) {
   generatedAt = at;
   version = v;
   const live = layers.filter((l) => l.live);
-  layers = [...live, ...list.filter((l) => l.count > 0)];
+  layers = [...live, ...list.filter((l) => l.sources.some((s) => s.count > 0))];
   byId.clear();
   for (const l of layers) byId.set(l.id, l);
 }
@@ -71,6 +71,8 @@ export function put(id: string, features: Feature[], time: number[], details?: R
 
 export function load(id: string): Promise<void> {
   if (loaded.has(id) || byId.get(id)?.live) return Promise.resolve();
+  // Nothing severe enough right now, such as a day without a major earthquake: there is no file.
+  if (byId.get(id)?.count === 0) return Promise.resolve(put(id, [], []));
   const v = byId.get(id)?.v;
   const key = `${id}.${v}`;
   let p = pending.get(key);

@@ -178,7 +178,7 @@ function drawLayers() {
   );
   const open = new Set([...$("themes").querySelectorAll("details[open]")].map((d) => (d as HTMLElement).dataset.theme));
   $("themes").replaceChildren(
-    ...themeIds.map((t) => {
+    ...themeIds.filter((t) => layers.some((l) => l.theme === t)).map((t) => {
       const list = layers.filter((l) => l.theme === t).sort((a, b) => a.name.localeCompare(b.name));
       const box = h("details", { "data-theme": t, open: open.has(t) },
         h("summary", {}, h("span", { class: "dot", color: THEMES[t].color }), THEMES[t].name, h("span", { class: "n" })));
@@ -312,7 +312,7 @@ function drawBrief() {
 const levelOf = (r: Hit) => loaded.get(r.l)?.level[r.i] ?? 0;
 function drawLatest(sees = viewTest(map)) {
   const here = $<HTMLInputElement>("latest-here").checked;
-  const live = [...active].filter((id) => byId.get(id)?.live && id !== "live-iss" && loaded.has(id)).flatMap((id) => {
+  const live = [...active].filter((id) => byId.get(id)?.live && loaded.has(id)).flatMap((id) => {
     const d = loaded.get(id)!;
     return d.time.map((t, i) => ({ l: id, i, t, title: d.details![i].title, label: d.details![i].label, at: [d.lon[i], d.lat[i]] as [number, number] }));
   });
@@ -535,7 +535,7 @@ $("share").addEventListener("click", async () => {
 const player = createPlayer({
   map,
   round: () => {
-    const live = FEEDS.filter((f) => f.id !== "live-iss" && loaded.has(f.id)).flatMap((f) => {
+    const live = FEEDS.filter((f) => loaded.has(f.id)).flatMap((f) => {
       const d = loaded.get(f.id)!;
       return d.time.map((t, i) => ({ l: f.id, i, t, p: d.level[i], at: [d.lon[i], d.lat[i]] as [number, number] }));
     });
@@ -606,6 +606,7 @@ async function refresh(): Promise<boolean> {
   swapping = true;
   try {
     setCatalogue(next.generatedAt, next.v, next.layers);
+    for (const id of active) if (!byId.has(id)) active.delete(id);
     forget();
     await readRecent();
     player.renew();

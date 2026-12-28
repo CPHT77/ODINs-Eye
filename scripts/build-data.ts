@@ -17,6 +17,7 @@ import { feature, mesh } from "topojson-client";
 import { GROUPS } from "../collector/lib/groups.ts";
 import type { Manifest } from "../collector/lib/manifest.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
+import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, encodeLayer, type Feature, spotOf } from "../shared/mapdata.ts";
 
@@ -35,6 +36,7 @@ mkdirSync(join(OUT, "m"), { recursive: true });
 mkdirSync(join(OUT, "d"), { recursive: true });
 
 const manifest: Manifest = read(join(DATA, "manifest.json"));
+manifest.sources = manifest.sources.filter((s) => inFocus(GROUPS)(s.id));
 const layers = planLayers(manifest, GROUPS);
 const now = Date.now();
 const recent: unknown[] = [];
@@ -51,7 +53,18 @@ for (const layer of layers) {
     const f = join(DATA, `${s.id}.geojson`);
     return existsSync(f) ? read(f).features : [];
   });
-  const { features, size, ranges, fresh } = mergeFeatures(lists, GROUPS.find((g) => g.id === layer.id)?.dedupe);
+  const all = mergeFeatures(lists, GROUPS.find((g) => g.id === layer.id)?.dedupe);
+  const { least = 0, theme = layer.theme } = FOCUS[layer.id];
+  layer.theme = theme;
+  // Items below the least impact are left out; the others move up, and `fresh` points at them by number.
+  const rated = all.features.map((f) => impact(layer.id, f.properties ?? {}, now).level);
+  const kept = rated.flatMap((level, i) => (level >= least ? [i] : []));
+  const isFresh = new Set(all.fresh);
+  const features = kept.map((i) => all.features[i]);
+  const size = kept.map((i) => all.size[i]);
+  const levels = kept.map((i) => rated[i]);
+  const fresh = kept.flatMap((i, k) => (isFresh.has(i) ? [k] : []));
+  const { ranges } = all;
   layer.count = features.length;
   layer.fresh = fresh.length;
   total += features.length;
@@ -66,7 +79,6 @@ for (const layer of layers) {
     const { firstSeen: _f, key: _k, ...rest } = f.properties ?? {};
     return rest;
   });
-  const levels = features.map((f) => impact(layer.id, f.properties ?? {}, now).level);
   const file = { ...map, ...(times.some(Boolean) && { t: times }), ...(levels.some(Boolean) && { p: levels }) };
   // What Play can go through: the last day's events, the ones that matter most first.
   if (!RULES[layer.id]?.tally) events.push(

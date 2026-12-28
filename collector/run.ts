@@ -1,7 +1,7 @@
 /**
- * Runs every source in collector/sources/, writes data/<id>.geojson and data/manifest.json.
+ * Runs every source that shared/focus.ts asks for, writes data/<id>.geojson and data/manifest.json.
  *
- *   npm run collect                 # all sources
+ *   npm run collect                 # all sources in focus
  *   npm run collect -- --only a,b   # just these ids (merged into the existing manifest)
  *   npm run collect -- --new        # just the sources the manifest does not know yet (combines with --only)
  */
@@ -9,6 +9,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type GeoFeature, MAX_FEATURES, type SourceContext, type SourceDef } from "./lib/define.ts";
+import { GROUPS } from "./lib/groups.ts";
+import { inFocus } from "../shared/focus.ts";
 import { fetchBytes, fetchJson, fetchText, listDir, rawUrl } from "./lib/fetch.ts";
 import { markFirstSeen } from "./lib/first-seen.ts";
 import { Gazetteer } from "./lib/gazetteer.ts";
@@ -155,6 +157,7 @@ function previousFeatures(file: string): GeoFeature[] | undefined {
 }
 
 async function main() {
+  const wanted = inFocus(GROUPS);
   const args = process.argv.slice(2);
 
   mkdirSync(DATA_DIR, { recursive: true });
@@ -164,7 +167,7 @@ async function main() {
     : undefined;
   const prevById = new Map(previous?.sources.map((s) => [s.id, s]));
 
-  const all = await loadSources();
+  const all = (await loadSources()).filter((s) => wanted(s.id));
   const ids = new Set<string>();
   for (const s of all) {
     if (ids.has(s.id)) throw new Error(`duplicate source id ${s.id}`);

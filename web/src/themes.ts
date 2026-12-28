@@ -1,12 +1,12 @@
 import type { Theme } from "../../collector/lib/themes.ts";
 
 export const THEMES: Record<Theme, { name: string; color: string }> = {
-  security: { name: "Conflict and safety", color: "#f0503a" },
-  flights: { name: "Flights and airspace", color: "#7cc8f5" },
+  security: { name: "War, attacks and drones", color: "#f0503a" },
+  flights: { name: "Airspace and jamming", color: "#7cc8f5" },
   ships: { name: "Ships and seaways", color: "#4a9be0" },
-  hazards: { name: "Quakes, fires and floods", color: "#ff8f4a" },
-  internet: { name: "Internet and tech", color: "#c98be6" },
-  energy: { name: "Power and charging", color: "#f2cf4d" },
+  hazards: { name: "Major disasters", color: "#ff8f4a" },
+  internet: { name: "Cyber and internet", color: "#c98be6" },
+  energy: { name: "Energy and infrastructure", color: "#f2cf4d" },
   space: { name: "Space and sky", color: "#a99bf5" },
   weather: { name: "Weather, water and snow", color: "#4fc4b8" },
   environment: { name: "Air, land and farming", color: "#8fbf5f" },
@@ -37,12 +37,22 @@ export const PRESETS: Preset[] = [
     ],
   },
   {
+    id: "world",
+    name: "World events",
+    box: [-100, -30, 140, 65],
+    layers: [
+      "conflict-events", "ukraine-war", "drone-incidents", "merchant-ship-attacks", "navarea-military-warnings",
+      "poland-rcb-alerts", "major-cyber-attacks", "internet-disruptions", "submarine-cable-faults", "power-outages",
+      "earthquakes", "live-usgs", "gdacs-disaster-alerts", "copernicus-emergency-mapping", "tropical-cyclones", "volcano-alert-levels",
+    ],
+  },
+  {
     id: "drones",
     name: "Drones and airspace",
     box: [-10, 36, 45, 68],
     layers: [
       "drone-incidents", "drone-incidents-earlier", "gps-jamming", "airspace-warnings", "airspace-notices",
-      "russia-airport-closures", "military-flights", "nordic-aircraft", "major-airports",
+      "russia-airport-closures", "military-flights",
     ],
   },
   {
@@ -52,23 +62,21 @@ export const PRESETS: Preset[] = [
     layers: [
       "ship-positions", "shadow-fleet", "merchant-ship-attacks", "navarea-military-warnings", "submarine-cable-faults",
       "power-outages", "internet-disruptions", "nuclear-power-plants", "danish-waters-ships", "subsea-pipelines",
-      "subsea-cables", "offshore-wind-farms",
+      "subsea-cables", "offshore-wind-farms", "chokepoint-transits", "radiation",
     ],
   },
   {
     id: "ukraine",
     name: "Ukraine",
     box: [22, 44, 41, 53],
-    layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents"],
+    layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents", "power-outages"],
   },
   {
-    id: "space",
-    name: "Space",
-    box: [-60, -30, 90, 75],
-    layers: ["satellites", "space-debris", "rocket-launches", "rocket-debris-zones", "radar-interference", "aurora-forecast"],
+    id: "cyber",
+    name: "Cyber",
+    box: [-125, -35, 150, 65],
+    layers: ["major-cyber-attacks", "internet-disruptions", "submarine-cable-faults"],
   },
-  { id: "disaster", name: "Disasters", themes: ["hazards"] },
-  { id: "cyber", name: "Cyber", themes: ["internet"] },
   { id: "all", name: "Everything" },
   { id: "none", name: "Clear", layers: [] },
 ];

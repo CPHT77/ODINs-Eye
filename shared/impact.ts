@@ -34,11 +34,6 @@ const quake: Rule = {
 export const RULES: Record<string, Rule> = {
   earthquakes: quake,
   "live-usgs": quake,
-  "live-events": {
-    days: 7,
-    rate: (p) => (says(p, /volcan|severe storm|cyclone|typhoon|hurricane/i) ? 2 : 1),
-    why: "An ongoing natural event that NASA tracks by satellite. It can affect people, flights and shipping nearby.",
-  },
   "drone-incidents": {
     days: 30,
     rate: (p, x) => {
@@ -110,6 +105,8 @@ export const RULES: Record<string, Rule> = {
     days: 1,
     rate: (p) => {
       if (/restored|fixed|planned/i.test(p.label ?? "")) return 1;
+      if (/h without power$/.test(p.label ?? ""))
+        return val(p) >= 4 ? [val(p) >= 10 ? 3 : 2, "Power is cut here in turns because attacks have damaged the grid. The number is the average hours without power today."] : 1;
       const said = (p.label ?? "").match(/([\d.,]+) customers?/)?.[1];
       if (!said) return 1;
       const n = Number(said.replace(/[.,](?=\d{3}\b)/g, ""));
@@ -117,6 +114,19 @@ export const RULES: Record<string, Rule> = {
       return n >= 1_000 ? 2 : n >= 100 ? 1 : 0;
     },
     why: "Power is out for customers here. If it lasts, heating, phones and water supply can fail too.",
+  },
+  "major-cyber-attacks": {
+    days: 14,
+    rate: (p) =>
+      val(p) >= 5 || (val(p) >= 4 && says(p, /infrastructure|government|health|banking|payments/i))
+        ? [3, "A recent large attack on services that many people depend on. Services can stay down for days, and partners or suppliers can be affected too."]
+        : 2,
+    why: "A large cyber attack. Together they show which countries and sectors are being targeted. First reports are often corrected, so check the source.",
+  },
+  radiation: {
+    tally: true,
+    rate: (p) => (val(p) >= 0.4 ? [2, "This is above the usual background level. A single sensor can be wrong, so compare it with its neighbours."] : 0),
+    why: "",
   },
   "internet-disruptions": {
     days: 2,

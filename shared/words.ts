@@ -53,4 +53,4 @@ export function tidy(layer: string, p: Props, at: [number, number] | undefined, 
   return p;
 }
 /** The line under the title: a kind of attack in words, or the source's own value. */
-export const kind = (layer: string, label: unknown) => (layer === "conflict-events" ? (KINDS[String(label)] ?? undefined) : label === undefined ? undefined : String(label));
+export const kind = (layer: string, label: unknown) => (layer === "conflict-events" ? (KINDS[String(label)] ?? undefined) : label === undefined ? undefined : String(label).replace(/^\d{4}-\d\d-\d\d · /, ""));

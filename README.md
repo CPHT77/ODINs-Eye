@@ -16,6 +16,9 @@ were written after reading the reports. Every other story gets an automatic text
 more sources, such as fuel prices, river levels and bear sightings. They are off, but their code is still in
 `collector/sources`. To bring one back, add its id to that list.
 
+Ships, cables, pipelines, wind farms and power plants are there every day, so they are drawn faint, as a backdrop. Next to
+an event that bears on them they are drawn in full. The map starts with high-impact events only.
+
 ## How it works
 
 1. `collector/` reads every source in that list, most from public GitHub repositories. A few come straight from their

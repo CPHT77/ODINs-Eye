@@ -7,14 +7,14 @@ import { routeOf } from "../../shared/routes.ts";
 import { fields, kind } from "../../shared/words.ts";
 import { asText, type Story } from "../../shared/brief.ts";
 import { h, link } from "./dom.ts";
-import { drawToday, readStories, stories, storyByKey, storyOf, sureLine } from "./today.ts";
+import { drawToday, placeOf, readStories, stories, storyByKey, storyOf, sureLine } from "./today.ts";
 import { createAnim, frameRoute, sceneOf } from "./anim.ts";
 import { FEEDS, startLive } from "./live.ts";
-import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
+import { bringNear, addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
 import { createPlayer, type Event as Playable, NEAR, pickRound, type Stop } from "./play.ts";
 import { drawStats, drawTeaser } from "./stats.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
-import { inRegion, type Preset, PRESETS, THEMES } from "./themes.ts";
+import { BACKDROP, BEARS_ON, inRegion, type Preset, PRESETS, THEMES } from "./themes.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const num = (n: number) => n.toLocaleString("en-GB");
@@ -39,7 +39,7 @@ const repoLink = (r: string) => (r.startsWith("https:") ? link(r, new URL(r).hos
 const terms = (s?: string) => (!s || s === "unspecified" ? undefined : s.replace("repo unspecified", "repository states no licence"));
 const framed = window.self !== window.top;
 const phone = matchMedia("(max-width: 760px)");
-const KEY = "odins-eye:v3";
+const KEY = "odins-eye:v4";
 const themeIds = Object.keys(THEMES) as Theme[];
 
 let since = 0;
@@ -212,6 +212,7 @@ function drawLayers() {
   );
   marks();
 }
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 /** Brings ticks, counts and pressed buttons in line with what is on. */
 function marks() {
   for (const i of $("themes").querySelectorAll<HTMLInputElement>("[data-layer]")) i.checked = active.has(i.dataset.layer!);
@@ -222,7 +223,9 @@ function marks() {
   }
   for (const b of $("presets").querySelectorAll("button")) {
     const ids = presetIds(PRESETS.find((p) => p.id === b.dataset.preset)!);
-    b.setAttribute("aria-pressed", String(ids.length === active.size && ids.every((id) => active.has(id))));
+    const on = ids.length === active.size && ids.every((id) => active.has(id));
+    // Two views can have the same layers and differ in region only.
+    b.setAttribute("aria-pressed", String(on && (chosen?.id === b.dataset.preset || !chosen || !same(ids, presetIds(chosen)))));
   }
   $("on-summary").textContent = `${num(active.size)} of ${num(layers.length)} layers on`;
 }
@@ -340,7 +343,7 @@ function drawLatest(sees = viewTest(map)) {
             h("span", {}, [r.title ?? l.name, kind(r.l, r.label)].filter(Boolean).join(" · ")),
             h("small", {}, `${l.name}, ${ago(r.t * 60_000)}`)));
         })
-      : [h("li", { class: "empty" }, "No dated items for these layers.")]),
+      : [h("li", { class: "empty" }, `Nothing${least === 3 ? " of high impact" : ""}${chosen?.region ? ` ${chosen.region}` : ""} in the ${hours ? `past ${span(hours)}` : "past weeks"}.${least ? " Choose Everything under Impact to see smaller events." : ""}`)]),
   );
 }
 $("latest-here").addEventListener("change", () => drawLatest());
@@ -363,6 +366,7 @@ let swapping = false;
 function closeCard() {
   turn++;
   anim.stop();
+  bringNear(map);
   $("card").hidden = true;
   (map.getSource("picked") as any)?.setData({ type: "FeatureCollection", features: [] });
   if (document.body.dataset.tab === "item") go("map");
@@ -399,6 +403,8 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
   const lead = story?.refs[0].l === id && story.refs[0].i === i ? story : undefined;
   const said = d.label !== undefined ? kind(id, d.label) : d.value !== undefined ? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}` : undefined;
   const pic = h("div");
+  const around = bringNear(map, level >= 2 && BEARS_ON[id] ? at : undefined, BEARS_ON[id]);
+  around.delete(id);
   const card = $("card");
   card.replaceChildren(h("div", {},
     h("div", { class: "bar" },
@@ -429,6 +435,8 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
         ...fields(lead?.what ? {} : d.extra),
         ["Position", `${at[1].toFixed(3)}, ${at[0].toFixed(3)}`],
       ].filter(([, v]) => v !== undefined && v !== null && v !== "").flatMap(([key, v]) => [h("dt", {}, String(key)), h("dd", {}, String(v))])),
+    /place not given/i.test(String(d.extra?.place)) && h("p", { class: "src-line" }, "The source names no exact place. The mark is in the middle of the country."),
+    around.size > 0 && h("p", { class: "src-line" }, `Within ${BEARS_ON[id]} km, highlighted on the map: `, [...around].map(([l, n]) => `${byId.get(l)!.name} (${num(n)})`).join(", "), "."),
     img && pic,
     !lead && url && h("p", {}, link(url, "Open the original")),
     h("p", { class: "prov" }, lead ? "Found through: " : "Source: ", feed ? link(feed.site, feed.credit) : repoLink(src.repo),
@@ -480,7 +488,16 @@ if (!phone.matches) map.on("mousemove", (e) => {
 });
 
 // ---------- find a place or a layer (nothing leaves the page) ----------
-const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const placeName = (c: string) => new Intl.DisplayNames("en", { type: "region" }).of(c);
+/** Smaller towns and islands: name, position, country and, for an island, what it is. Read once somebody searches. */
+let towns: [string, number, number, string, string?][] = [];
+let asking = false;
+function readTowns() {
+  if (asking) return;
+  asking = true;
+  getJson<typeof towns>("towns.json").then((t) => { towns = t; find(); }, () => { asking = false; });
+}
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ł/g, "l").replace(/ø/g, "o").replace(/æ/g, "ae");
 function find() {
   const q = plain($<HTMLInputElement>("find").value.trim());
   const box = $("found");
@@ -491,15 +508,24 @@ function find() {
   const pickIt = (what: string, sub: string, act: () => void) =>
     h("button", { onclick: () => { box.hidden = true; $<HTMLInputElement>("find").value = ""; closeCard(); go("map"); act(); } }, what, h("small", {}, sub));
   const starts = (a: string, b: string) => Number(plain(b).startsWith(q)) - Number(plain(a).startsWith(q));
+  const has = (...x: (string | undefined)[]) => q.split(/\s+/).every((w) => x.some((t) => t && plain(t).includes(w)));
+  const told = stories.filter((s) => has(s.title, s.what, placeOf(s))).slice(0, 5)
+    .map((s) => pickIt(s.title, `${placeOf(s)}, ${ago(s.t * 60_000)}`, () => openStory(s)));
+  const known = new Set(stories.filter((s) => has(s.title, s.what, placeOf(s))).flatMap((s) => s.refs.map((r) => `${r.l}/${r.i}`)));
+  const reports = recent.filter((r) => r.title && !BACKDROP.has(r.l) && has(r.title) && !known.has(`${r.l}/${r.i}`)).slice(0, 5)
+    .map((r) => pickIt(r.title!, `${byId.get(r.l)?.name ?? "Report"}, ${ago(r.t * 60_000)}`, () => { if (!active.has(r.l)) setOn([r.l], true); show([{ l: r.l, i: r.i }], 0, true); }));
+  readTowns();
+  const town = towns.filter((c) => plain(c[0]).startsWith(q)).slice(0, 4)
+    .map((c) => pickIt(c[0], c[4] ?? `Town in ${placeName(c[3])}`, () => flyTo([c[1], c[2]], c[4] ? 8 : 10)));
   const country = (places?.countries ?? []).filter((c) => plain(c[0]).includes(q)).sort((a, b) => starts(a[0], b[0])).slice(0, 3)
     .map((c) => pickIt(c[0], "Country", () => flyTo([c[1], c[2]], 4.5)));
   const city = (places?.cities ?? []).filter((c) => plain(c[0]).startsWith(q) || (c[5] && plain(c[5]).startsWith(q))).slice(0, 4)
-    .map((c) => pickIt(c[0], `City in ${new Intl.DisplayNames("en", { type: "region" }).of(c[4])}`, () => flyTo([c[1], c[2]], 9)));
+    .map((c) => pickIt(c[0], `City in ${placeName(c[4])}`, () => flyTo([c[1], c[2]], 9)));
   const lay = layers.filter((l) => plain(`${l.name} ${l.description} ${l.sources.map((s) => `${s.name} ${s.repo}`).join(" ")}`).includes(q))
     .sort((a, b) => Number(plain(b.name).includes(q)) - Number(plain(a.name).includes(q))).slice(0, 8)
     .map((l) => pickIt(l.name, `Layer, ${num(l.count)} items${active.has(l.id) ? ", already on" : ""}`, () => { setOn([l.id], true); toast(`${l.name} is on`); }));
-  const all = [...country, ...city, ...lay];
-  box.replaceChildren(...(all.length ? all : [h("p", { class: "empty", style: "padding:12px" }, "Nothing found. Search knows countries, cities above 75,000 people and layers.")]));
+  const all = [...told, ...country, ...city, ...town, ...reports, ...lay];
+  box.replaceChildren(...(all.length ? all : [h("p", { class: "empty", style: "padding:12px" }, "Nothing found. Search knows the events of the past weeks, places and layers.")]));
   box.hidden = false;
 }
 $("find").addEventListener("input", find);
@@ -651,7 +677,7 @@ if (cat) {
   drawLayers();
   drawLive();
   setHours(WINDOWS.some(([n]) => n === first.h) ? first.h! : 0);
-  setLeast(SHOWN.some(([n]) => n === first.p) ? first.p! : 0);
+  setLeast(SHOWN.some(([n]) => n === first.p) ? first.p! : 3);
   const wanted = first.on ?? presetIds(PRESETS[0]);
   chosen = PRESETS.find((p) => p.id !== "none" && presetIds(p).length === wanted.length && presetIds(p).every((id) => wanted.includes(id)));
   addBase(map, base).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
@@ -695,6 +721,17 @@ async function refresh(): Promise<boolean> {
   }
   return true;
 }
+/** A new version of the site itself needs a reload, and only the reader knows when that suits. */
+async function newVersion() {
+  if (document.hidden || framed || !import.meta.env.PROD) return;
+  const files = (html: string) => [...new Set(html.match(/assets\/[\w.-]+/g))].sort().join();
+  const next = await fetch("./", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : ""), () => "");
+  const mine = [...document.querySelectorAll<HTMLElement>("script[src], link[rel=stylesheet]")].map((e) => e.getAttribute("src") ?? e.getAttribute("href")).join(" ");
+  if (files(next) && files(next) !== files(mine)) $("update").hidden = false;
+}
+$("update").addEventListener("click", () => location.reload());
+setInterval(newVersion, 10 * 60_000);
+document.addEventListener("visibilitychange", newVersion);
 setInterval(refresh, 10 * 60_000);
 setInterval(() => { drawLive(); drawStale(); if (hours) setHours(hours); }, 60_000);
 document.addEventListener("visibilitychange", refresh);

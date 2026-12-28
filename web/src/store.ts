@@ -1,5 +1,6 @@
 /** The catalogue, the layers' data and which of them are on. No DOM in here. */
 import type { LayerEntry } from "../../shared/catalogue.ts";
+import { BACKDROP } from "./themes.ts";
 import { DETAIL_CHUNK, decodeLayer, type Feature, type MapFile } from "../../shared/mapdata.ts";
 
 const base = () => new URL("./data/", document.baseURI).href;
@@ -30,7 +31,7 @@ export const byId = new Map<string, Layer>();
 export const active = new Set<string>();
 export const loaded = new Map<string, Loaded>();
 export let generatedAt = "";
-/** Version of recent and baltic, see shared/catalogue.ts. */
+/** Version of recent, events and stories, see shared/catalogue.ts. */
 export let version = "";
 const chunks = new Map<string, Promise<Record<string, any>[]>>();
 const pending = new Map<string, Promise<void>>();
@@ -64,7 +65,7 @@ export function put(id: string, features: Feature[], time: number[], details?: R
     const [x, y] = first(f.geometry.coordinates);
     lon[i] = x;
     lat[i] = y;
-    f.properties = { l, i, v: p._v ?? p.v ?? 0.35, t: time[i] ?? 0, p: level[i] ?? 0 };
+    f.properties = { l, i, v: p._v ?? p.v ?? 0.35, t: time[i] ?? 0, p: level[i] ?? 0, ...(BACKDROP.has(l) && { b: 1 }) };
   }
   loaded.set(id, { features, lon, lat, time, level, details });
 }

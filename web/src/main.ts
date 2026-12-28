@@ -549,6 +549,7 @@ const player = createPlayer({
   async open(e) {
     // An event of last week is shown with the impact it had then.
     await show([{ l: e.l, i: e.i }], 0, false, impactThen);
+    if (e.more && !$("card").hidden) $("card").querySelector(".why")?.append(h("p", { class: "also" }, `The newest of ${e.more + 1} items on this story or place in this period.`));
     return !$("card").hidden;
   },
   close: closeCard,
@@ -569,7 +570,8 @@ const player = createPlayer({
     $("play-pause").setAttribute("aria-label", s.paused ? "Resume" : "Pause");
     $("play-part").style.width = `${s.part * 100}%`;
   },
-  more: (played, of) => toast(`Playing ${played} of ${of} events`),
+  more: (played, of) => toast(`Playing ${played} of ${of} stories`),
+  done: (shown) => toast(shown === 1 ? "That was the only story" : `That was all ${shown} stories`),
   none: () => toast(active.size ? `No high-impact events in this view in the past ${span(hours || 720)}` : "No layers are on. Choose a view first."),
 });
 $("play").addEventListener("click", () => { openBases(false); openImpact(false); go("map"); player.start(); });

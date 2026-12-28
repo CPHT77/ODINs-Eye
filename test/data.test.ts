@@ -9,6 +9,7 @@ import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { FEEDS } from "../web/src/live.ts";
+import { stories } from "../shared/stories.ts";
 import { pickRound } from "../web/src/play.ts";
 import { PRESETS } from "../web/src/themes.ts";
 
@@ -80,6 +81,41 @@ describe("impact", () => {
     expect(both).toMatchObject({ of: 41 });
     expect(both.list).toHaveLength(25);
     expect(both.list.at(-1)!.l).toBe("cyber");
+  });
+});
+
+describe("stories", () => {
+  const told = (l: string, days: number, at: [number, number], title: string, label = "", extra = {}) => ({ l, t: 50_000 - days * 1440, at, p: { title, label, extra } });
+  const war = "conflict-events";
+  it("tells one story once, whoever reports it and wherever it is placed", () => {
+    const s = stories([
+      told(war, 0.4, [35.9, 33.85], "Hezbollah Confirms Military Chief Killed as Israel Strikes Bekaa"),
+      told(war, 1.7, [35.5, 33.89], "Israel kills Hezbollah chief of staff in strike near Beirut"),
+      told(war, 2, [56.25, 26.57], "2 ships ablaze in Hormuz, Iraqi group claims Kuwait attack", "naval"),
+      told(war, 2, [50.58, 26.22], "2 ships ablaze in Hormuz, Iraqi group claims Bahrain attack", "naval"),
+      told("merchant-ship-attacks", 14, [56.45, 26.2], "Acers (tanker)"),
+    ]);
+    expect(s[1]).toBe(s[0]);
+    expect(new Set(s.slice(2)).size).toBe(1);
+    expect(s[2]).not.toBe(s[0]);
+  });
+  it("keeps different events apart", () => {
+    const s = stories([
+      told(war, 0.2, [46.68, 24.71], "Houthi missile debris kills 2 in Riyadh"),
+      told(war, 18, [46.72, 24.69], "Houthi projectile hits Riyadh's Kingdom Tower area"),
+      told(war, 0.5, [39.19, 21.49], "Houthis hit power station in Jeddah, Saudi Arabia"),
+      told(war, 0.2, [56.25, 26.57], "Iranian army says it downed US drone near Strait of Hormuz"),
+      told(war, 0.6, [56.25, 26.57], "Tanker attacked; ships ablaze in Hormuz", "naval"),
+      // Both sit in the middle of Poland.
+      told("major-cyber-attacks", 11, [20, 52], "Orlen hit by a serious cyberattack"),
+      told("major-cyber-attacks", 11, [20, 52], "Tauron detects a cyber incident"),
+    ]);
+    expect(new Set(s).size).toBe(7);
+  });
+  it("plays the newest report of a story and counts the rest", () => {
+    const now = Date.now();
+    const at = (s: number, h: number) => ({ l: war, i: h, t: now / 60_000 - h * 60, p: 3, at: [h * 5, 0] as [number, number], s });
+    expect(pickRound([at(1, 30), at(1, 5), at(2, 8), at(1, 200)], 168, now).list).toMatchObject([{ i: 5, more: 1 }, { i: 8, more: 0 }]);
   });
 });
 

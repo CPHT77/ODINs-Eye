@@ -4,7 +4,7 @@
  *   m/<id>.<v>.json where a layer's items are (compact, see shared/mapdata.ts) plus `t`, their times in minutes
  *   d/<id>-<n>.<v>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
  *   recent.<v>.json the newest items of every layer, for the "Latest" feed
- *   events.<v>.json what had a high impact when it happened, past 30 days, for Play
+ *   events.<v>.json what had a high impact when it happened, past 30 days, for Play; `s` numbers the story it tells
  *   baltic.<v>.json the short summary on top of the dashboard in the Baltic picture
  *   <v> is a hash of the content: items are found by number, so files of two refreshes must never mix.
  *   base.json       coastlines and borders, so the map works offline
@@ -19,6 +19,7 @@ import type { Manifest } from "../collector/lib/manifest.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, impactThen, RULES } from "../shared/impact.ts";
+import { stories, type Told } from "../shared/stories.ts";
 import { DETAIL_CHUNK, encodeLayer, type Feature, spotOf } from "../shared/mapdata.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -41,7 +42,8 @@ manifest.sources = manifest.sources.filter((s) => inFocus(GROUPS)(s.id));
 const layers = planLayers(manifest, GROUPS);
 const now = Date.now();
 const recent: unknown[] = [];
-const events: { l: string; i: number; t: number; p: number; at: [number, number] | null }[] = [];
+const events: { l: string; i: number; t: number; p: number; at: [number, number]; s?: number }[] = [];
+const told: Told[] = [];
 /** West, south, east, north of the Baltic picture. */
 const BALTIC = [3, 53.5, 31, 72];
 interface Seen { l: string; i: number; at: [number, number]; t: number; p: Record<string, any> }
@@ -84,13 +86,18 @@ for (const layer of layers) {
   });
   const file = { ...map, ...(times.some(Boolean) && { t: times }), ...(levels.some(Boolean) && { p: levels }) };
   // What Play can go through.
-  if (!RULES[layer.id]?.tally) events.push(
-    ...times
-      .map((t, i) => ({ l: layer.id, i, t, p: impactThen(layer.id, features[i].properties ?? {}).level, at: spotOf(map, i) }))
-      .filter((e) => e.at && e.p === 3 && e.t > now / 60_000 - EVENT_DAYS * 1440 && e.t <= now / 60_000)
+  if (!RULES[layer.id]?.tally) {
+    const high = times
+      .flatMap((t, i) => {
+        const at = spotOf(map, i);
+        return at ? [{ l: layer.id, i, t, p: impactThen(layer.id, features[i].properties ?? {}).level, at }] : [];
+      })
+      .filter((e) => e.p === 3 && e.t > now / 60_000 - EVENT_DAYS * 1440 && e.t <= now / 60_000)
       .sort((a, b) => b.t - a.t)
-      .slice(0, 400),
-  );
+      .slice(0, 400);
+    events.push(...high);
+    told.push(...high.map((e) => ({ l: e.l, t: e.t, at: e.at, p: features[e.i].properties ?? {} })));
+  }
   layer.v = hash([file, details]);
   write(`m/${layer.id}.${layer.v}.json`, file);
   for (let n = 0; n * DETAIL_CHUNK < details.length; n++)
@@ -179,6 +186,7 @@ const brief = [
   { name: "Sanctioned tankers", of: "shadow-fleet", total: ships.length, unit: "heard or seen in the past 7 days", items: ships.slice(0, 3).map((s) => line(s, s.p.title, [s.p.label, s.p.extra?.sanctioned_by && `listed by ${s.p.extra.sanctioned_by}`].filter(Boolean).join(", "))) },
   { name: "Sea warnings in force", of: "navigation-warnings", total: warnings.length, unit: military.length ? `of which ${military.length} military` : "none military", items: warnings.slice(0, 3).map((s) => line(s, s.p.title)) },
 ];
+stories(told).forEach((s, k) => (events[k].s = s));
 const v = hash([recent, brief, events]);
 write(`events.${v}.json`, events);
 write(`recent.${v}.json`, recent);

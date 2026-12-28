@@ -22,7 +22,7 @@ The browser itself reads one feed between refreshes: USGS earthquakes of magnitu
 
 How much an event matters is set by fixed rules per layer in `shared/impact.ts`: high, elevated or routine, with a
 sentence on why. High means that somebody who works in defence would stop to read it. "Play" flies through the
-high-impact events of the selected view and time frame, one per place. Without a time frame it takes the past hour, or
+high-impact events of the selected view and time frame, once each: `shared/stories.ts` finds reports of the same story. Without a time frame it takes the past hour, or
 a longer window when that was quiet.
 
 An item is as fresh as its source. Most repositories update daily or hourly; each item shows its own time.

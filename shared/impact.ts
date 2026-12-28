@@ -89,6 +89,35 @@ function warNews(p: Props, x: Record<string, any>): Rating {
   return [3, [said[0][0], place ?? said[1]?.[0]].filter(Boolean).join(" "), said[0][1]];
 }
 const place = (sea: unknown) => { const f = PLACES.find(([r]) => r.test(String(sea ?? "")))?.[1]; return f ? ` ${f}` : ""; };
+/** What is at stake with each type of ship, so that two attacks do not read the same. */
+const SHIPS: [RegExp, string][] = [
+  [/lng|lpg|gas carrier/i, "It carries liquefied gas. Few such ships exist, and Europe and Asia depend on them for heating and power."],
+  [/crude|vlcc/i, "It carries crude oil, up to two million barrels in the largest ships. A leak could foul a whole coast, and a lost cargo is felt in the oil price."],
+  [/tanker/i, "It is a tanker, so a hit can mean fire, an oil or chemical spill and danger to a crew that has little protection."],
+  [/container/i, "It is a container ship. Goods for hundreds of firms are on board, and one line that leaves the route is soon followed by others."],
+  [/bulk/i, "It carries bulk goods such as grain, ore or coal, which many countries buy by sea and cannot easily get another way."],
+  [/cargo|ro-ro/i, "It is an ordinary cargo ship, which shows that any vessel here can be a target, not only those with military or oil cargo."],
+];
+/** Who or what a cyber attack hit, by the first 160 characters of the report: what that means, and what to look for next. The first match counts. */
+const VICTIMS: [RegExp, string, string][] = [
+  [/nuclear|atomic/i, "A nuclear organisation is a rare target. Even staff lists and e-mail are useful to somebody who plans a deeper attack.", "whether the operator still says that plant systems are separate and untouched."],
+  [/cyber command|defen[cs]e department|defen[cs]e ministry|pentagon|armed forces|military/i, "It concerns the armed forces. What leaks here can show plans, people and weak spots, and trust in their own networks suffers.", "what the defence ministry confirms, and whether allies check their networks too."],
+  [/safety controls|industrial cyber|generator|\bwater (firm|utilit|compan|supply)/i, "It reached for the equipment that runs plants, not only for office computers. That can cause physical damage.", "warnings to other operators, and whether they take equipment off the internet."],
+  [/software update|supply.chain|supplier/i, "It came through a supplier that the victims trusted. One tampered update reaches hundreds of organisations at once, and each has to clean up by itself.", "which other customers of the supplier find the same malware."],
+  [/\bports?\b(?! ?folio)|container terminal|shipping/i, "Ports depend on one system that knows where every container is. When it stops, ships wait and goods arrive late far inland.", "how long ships queue, and whether they are sent to other ports."],
+  [/factor(y|ies)|production|manufactur/i, "Production stopped. Factories hold few spare parts today, so customers in other countries soon feel it.", "when the lines start again, and whether customers have to cut their own production."],
+  [/refiner|\bgas\b|\boil\b|energy|electric|power (grid|firm|compan)/i, "An energy company is hit. Homes, transport and industry all depend on it, and attackers know that it is under pressure to give in.", "whether supply or trading stops, and whether other energy firms report the same."],
+  [/post(al| office)|parcel|railway|airport|airline|logistics/i, "It hits deliveries or travel that people use every day, and shops and firms that have no other way to send or move things.", "when services are back, and whether customer data turns up for sale."],
+  [/hospital|patient|health|medical|diagnostic|clinic/i, "Health care cannot wait: hospitals go back to paper and postpone treatment, or patients' records are exposed for good.", "whether patients are sent elsewhere, and whether records are published."],
+  [/unemployment|universal credit|benefit|pension|social security/i, "People who live from month to month depend on these payments, so an outage quickly turns into a social and political problem.", "whether payments are late, and how much is lost to false claims."],
+  [/accounting|payroll|comptroller/i, "The same accounting system often serves many public bodies, so one break-in can stop payments to suppliers, clinics and staff in several places.", "how long payments are delayed, and who else uses the same system."],
+  [/\btax/i, "A state that cannot collect taxes loses income by the day, and the system holds what every person and firm earns.", "whether deadlines are moved, and whether tax data has been copied."],
+  [/interior ministry|passport|citizen|digital id|registration|board and corporation/i, "The state's registers and digital services are what people need for documents, property and proof of who they are.", "which services stay closed, and whether registers have been copied or changed."],
+  [/\bbank/i, "People cannot reach their money in the usual way, and trust in a bank is lost faster than it is won back.", "when payments and the app work again, and whether other banks are hit."],
+  [/payment|billing|card/i, "Many firms share one payment company, so one attack stops business in many places at once.", "how many customers cannot take payments, and for how long."],
+  [/telecom|mobile|internet provider|broadband/i, "Emergency calls, banks and other services all run over these networks.", "how many people are without service, and whether emergency numbers work."],
+  [/government|ministry|agenc|department|servers|networks|states?\b/i, "Public bodies often run the same software, so the weakness that let the attackers in here may be open elsewhere too.", "whether more public bodies are found to be hit, and what was taken."],
+];
 /** European countries outside the war in Ukraine. */
 const EUROPE = /^(denmark|norway|sweden|finland|iceland|estonia|latvia|lithuania|poland|germany|netherlands|belgium|luxembourg|france|united kingdom|ireland|spain|portugal|italy|switzerland|austria|czech|slovakia|hungary|slovenia|croatia|romania|bulgaria|moldova|greece|cyprus|malta|t[uü]rk)/i;
 
@@ -121,7 +150,11 @@ export const RULES: Record<string, Rule> = {
   },
   "merchant-ship-attacks": {
     days: 14,
-    rate: (_, x) => [3, `A merchant ship was attacked in the ${x.sea ?? "area"}${/drone/i.test(x.weapon ?? "") ? " with drones" : ""}. Navies cannot protect every ship, so a few attacks are enough to raise insurance and freight costs and make companies choose another route.${place(x.sea)}`, "new warnings to ships, and whether other ships of the same type or flag are attacked."],
+    rate: (p, x) => {
+      const ship = SHIPS.find(([r]) => r.test(String(p.title ?? "")))?.[1] ?? "Navies cannot protect every ship, so a few attacks are enough to raise insurance and freight costs.";
+      const flag = /^[A-Z][\w .'-]{2,30}$/.test(x.flag ?? "") && !/unknown|unspecified|not |none/i.test(x.flag) ? ` under the flag of ${x.flag}` : "";
+      return [3, `A merchant ship${flag} was attacked in the ${x.sea ?? "area"}${/drone/i.test(x.weapon ?? "") ? " with drones" : ""}. ${ship}${place(x.sea)}`, "new warnings to ships, and whether other ships of the same type or flag are attacked."];
+    },
     why: "An earlier attack on a merchant ship. Clusters of them show which waters are dangerous.",
   },
   "gps-jamming": {
@@ -195,10 +228,17 @@ export const RULES: Record<string, Rule> = {
       const vital = /infrastructure|government|health|banking|payments|telecom/i.test(sector);
       const where = sector.toLowerCase().replace("infrastructure", "critical infrastructure").replace(/^health$/, "health care");
       if (/reprimand/i.test(x.what_happened ?? "")) return [2, "News about an earlier attack, not a new one."];
-      if (/state/i.test(kind) && n >= 4) return [3, "A state is said to be behind this attack. Such attackers usually want secrets, or a hidden way in that they can use later in a crisis, so the real damage may not show at once.", "whether governments name the state, and whether other bodies find the same attacker."];
-      if (/disruption|ransom/i.test(kind) && n >= 4 && vital) return [3, `The attack disrupted services in ${where} and did not only steal data. People and firms that depend on them feel it at once, and bringing systems back safely often takes weeks.`, "how long services stay down, and whether partners and suppliers are affected."];
-      if (sector === "Infrastructure" && n >= 4) return [3, "Critical infrastructure was hit. Even when only office systems are reached, the attacker may learn how the plant or network is run, and that can prepare a later attack on operations.", "whether operations were touched, and whether others in the same sector report attacks."];
-      if (n >= 5 && vital) return [3, `One of the largest recent attacks on ${where}. The list gives it its highest severity, 5 of 5. Stolen data on this scale can be used for years, for fraud and to put pressure on people.`, "how many people are affected, and whether the data is sold or published."];
+      const lead = /state/i.test(kind) ? "A state is said to be behind this attack, and such attackers often look for a hidden way in that they can use later in a crisis."
+        : /ransom/i.test(kind) ? "The attackers locked systems or demand money."
+        : /disruption/i.test(kind) ? "The attack stopped services, and bringing them back safely often takes weeks."
+        : /breach/i.test(kind) ? "Data or access was stolen, which can be used for fraud and new attacks for years."
+        : n >= 5 ? "The list gives this attack its highest severity, 5 of 5." : "";
+      if ((vital && n >= 5) || (n >= 4 && (/state/i.test(kind) || sector === "Infrastructure" || (vital && /disruption|ransom/i.test(kind))))) {
+        const told = String(x.what_happened ?? p.title ?? "");
+        const [, means, watch] = VICTIMS.find(([r]) => r.test(told.slice(0, 160))) ?? [0, `It hit ${where}, which many others depend on.`, "how long services stay down, and whether partners and suppliers are affected."];
+        const ai = /\bAI\b|artex/i.test(told) ? " AI tools are mentioned in the reports. They let a small group attack many targets at the same time." : "";
+        return [3, `${lead} ${means}${ai}`.trim(), watch];
+      }
       return [2, `A large attack on ${where || "an organisation"}, mainly about data as far as reported.`];
     },
     why: "An earlier large cyber attack. Together they show which countries and sectors are being targeted.",

@@ -1,18 +1,17 @@
 /** Play: flies from one recent event to the next. Knows nothing of the page; main.ts gives it what it needs. */
 import type * as maplibregl from "maplibre-gl";
 
-export interface Event { l: string; i: number; t: number; p: number; at: [number, number] }
-/** `of` counts the events that would qualify, `list` holds those that are played. */
-export interface Round { list: Event[]; hours: number; of: number }
+export interface Event { l: string; i: number; t: number; p: number; at: [number, number]; /** Number of the story it tells (shared/stories.ts). */ s?: number }
+/** A stop stands for its whole story: `more` counts the other reports of it in the same period. */
+export type Stop = Event & { more: number };
+/** `of` counts the stories that would qualify, `list` holds those that are played. */
+export interface Round { list: Stop[]; hours: number; of: number }
 
 /** Hours, tried in turn until there is enough to see, when the visitor has not chosen a time frame. */
 const WINDOWS = [1, 6, 24, 72, 168, 720];
 const ENOUGH = 5;
 const MOST = 25;
-/** Jamming is measured in squares of half a degree: neighbours are one and the same. */
-const APART: Record<string, number> = { "gps-jamming": 4 };
-
-/** The high-impact events of the past `hours`, one per place; without `hours`, of the shortest window with enough. */
+/** The high-impact events of the past `hours`, one per story; without `hours`, of the shortest window with enough. */
 export function pickRound(all: Event[], hours = 0, now = Date.now()): Round {
   if (!hours) {
     let round = pickRound(all, WINDOWS[0], now);
@@ -25,18 +24,19 @@ export function pickRound(all: Event[], hours = 0, now = Date.now()): Round {
     return round;
   }
   const minute = now / 60_000;
-  const stops: Event[] = [];
+  const stops: Stop[] = [];
   for (const e of all.filter((e) => e.p === 3 && e.t <= minute && e.t > minute - hours * 60).sort((a, b) => b.t - a.t)) {
     // Midnight or noon sharp is a date without a time of day: fine for "the past day", a false claim for "the past hour".
     if (hours < 24 && e.t % 720 === 0) continue;
-    // Ten headlines on one attack are one stop. In a long window, a place that is hit again comes back.
-    const same = stops.some((o) => Math.abs(o.t - e.t) < Math.max(hours * 20, 1440) && Math.hypot(o.at[0] - e.at[0], o.at[1] - e.at[1]) < (o.l === e.l ? (APART[e.l] ?? 0.7) : 0.7));
-    if (!same) stops.push(e);
+    // The newest report tells the story. Live feeds carry no story number: there, one place within a day is one story.
+    const same = stops.find((o) => (e.s !== undefined || o.s !== undefined ? o.s === e.s : Math.abs(o.t - e.t) < 1440 && Math.hypot(o.at[0] - e.at[0], o.at[1] - e.at[1]) < 0.7));
+    if (same) same.more++;
+    else stops.push({ ...e, more: 0 });
   }
   // Each layer gives its newest in turn, so that the war news does not crowd out the rest.
-  const perLayer = new Map<string, Event[]>();
+  const perLayer = new Map<string, Stop[]>();
   for (const e of stops) perLayer.set(e.l, [...(perLayer.get(e.l) ?? []), e]);
-  const list: Event[] = [];
+  const list: Stop[] = [];
   for (let k = 0; list.length < Math.min(MOST, stops.length); k++)
     for (const l of perLayer.values()) if (l[k] && list.length < MOST) list.push(l[k]);
   return { list: list.sort((a, b) => b.t - a.t), hours, of: stops.length };
@@ -46,7 +46,7 @@ export interface Stage {
   map: maplibregl.Map;
   round(): Round;
   /** Opens the event's card; false when it could not be shown. */
-  open(e: Event): Promise<boolean>;
+  open(e: Stop): Promise<boolean>;
   close(): void;
   /** Pixels to move the event up, where the card covers the lower part of the map. */
   lift(): number;
@@ -54,6 +54,8 @@ export interface Stage {
   tell(s: { on: boolean; paused: boolean; k: number; of: number; hours: number; part: number }): void;
   /** Says that a round is cut short. */
   more(played: number, of: number): void;
+  /** The round is over. */
+  done(shown: number): void;
   none(): void;
 }
 const FAR = 1.9;
@@ -130,11 +132,10 @@ export function createPlayer(s: Stage) {
         if (me !== run) break;
         await hold(me);
       }
-      // Nothing could be opened, for example offline: do not go round and round.
-      if (me === run && !shown && !stale) {
-        stop();
-        return s.none();
-      }
+      // New data came in: start over with it. Otherwise once through is enough, nobody wants to see the same again.
+      if (me !== run || stale) continue;
+      stop();
+      return shown ? s.done(shown) : s.none();
     }
   }
   function stop() {

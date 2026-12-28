@@ -11,6 +11,8 @@ type Props = Record<string, any>;
 interface Rule {
   /** After this many days an item is routine. Without it the age does not count: the item is in force until it goes. */
   days?: number;
+  /** A count or an average whose time is that of the last reading: rated on the map, but nothing that just happened. */
+  tally?: true;
   rate(p: Props, x: Record<string, any>): Level | [Level, string];
   why: string;
 }
@@ -95,6 +97,7 @@ export const RULES: Record<string, Rule> = {
     why: "An aviation authority advises airlines to avoid or take care in this airspace, usually because of conflict, missiles or jamming.",
   },
   "russia-airport-closures": {
+    tally: true,
     rate: (p) => (val(p) >= 20 ? 2 : 1),
     why: "Russian airports often close when drones are reported. How often this one closes shows how exposed the area is.",
   },
@@ -107,9 +110,11 @@ export const RULES: Record<string, Rule> = {
     days: 1,
     rate: (p) => {
       if (/restored|fixed|planned/i.test(p.label ?? "")) return 1;
-      const n = Number((p.label ?? "").match(/([\d.,]+) customers?/)?.[1]?.replace(/[.,](?=\d{3}\b)/g, "") ?? 0);
+      const said = (p.label ?? "").match(/([\d.,]+) customers?/)?.[1];
+      if (!said) return 1;
+      const n = Number(said.replace(/[.,](?=\d{3}\b)/g, ""));
       if (n >= 10_000) return [3, "A large outage. Homes, traffic lights, phone masts, water pumps and shops in the area can all be affected."];
-      return n >= 1_000 ? 2 : 1;
+      return n >= 1_000 ? 2 : n >= 100 ? 1 : 0;
     },
     why: "Power is out for customers here. If it lasts, heating, phones and water supply can fail too.",
   },
@@ -171,16 +176,16 @@ export const RULES: Record<string, Rule> = {
     rate: (p) => (Number(String(p.label).match(/^(\d+) report/)?.[1] ?? 0) >= 5 ? 2 : p.label ? 1 : 0),
     why: "News reports of fighting or attacks here. Many reports at once usually mean something larger happened.",
   },
-  "ukraine-air-raid-alerts": { days: 3, rate: (p) => (val(p) >= 200 ? 2 : 1), why: "The number of air raid alerts shows which regions are under most pressure from missiles and drones." },
+  "ukraine-air-raid-alerts": { tally: true, days: 3, rate: (p) => (val(p) >= 200 ? 2 : 1), why: "The number of air raid alerts shows which regions are under most pressure from missiles and drones." },
   "russian-equipment-losses": { days: 14, rate: () => 1, why: "A loss confirmed by photo. Together they show where the fighting is and what is being used." },
   "poland-rcb-alerts": { days: 7, rate: () => 2, why: "Poland's government sent a warning to phones in this region. Airspace alerts here often follow attacks on western Ukraine." },
   "brazil-disaster-reports": { days: 7, rate: (p) => (says(p, /emergency|calamity/i) ? 2 : 1), why: "Local news reports of a disaster. A state of emergency means the town needs help from outside." },
   "ecuador-rain-emergencies": { days: 7, rate: () => 1, why: "Heavy rain caused damage here. Blocked roads can cut off villages." },
-  "us-disaster-declarations": { days: 30, rate: () => 1, why: "The US government has released disaster aid for this state." },
+  "us-disaster-declarations": { tally: true, days: 30, rate: () => 1, why: "The US government has released disaster aid for this state." },
   "rocket-launches": { days: 2, rate: () => 1, why: "A launch closes airspace and sea areas for a time, and puts new satellites or cargo into orbit." },
   "rocket-debris-zones": { rate: (_, x) => (x.active_or_upcoming ? 2 : 1), why: "Rocket parts may fall here. Aircraft and ships are told to stay out while the notice is active." },
   "us-sigmets": { days: 1, rate: () => 2, why: "Pilots are warned of severe turbulence, ice or storms here. Flights may take another route." },
-  "travel-warnings": { days: 14, rate: (p) => (says(p, /level 4|avoid all travel|red:|do not travel/i) ? 2 : 1), why: "A government changed its advice for this country. That affects insurance, airlines and people already there." },
+  "travel-warnings": { tally: true, days: 14, rate: (p) => (says(p, /level 4|avoid all travel|red:|do not travel/i) ? 2 : 1), why: "A government changed its advice for this country. That affects insurance, airlines and people already there." },
 };
 
 const DAY = 86_400_000;

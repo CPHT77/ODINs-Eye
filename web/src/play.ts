@@ -7,8 +7,10 @@ export interface Round { list: Event[]; hours: number }
 /** Tried in turn until there is enough to see. */
 const WINDOWS = [1, 6, 24];
 const ENOUGH = 3;
-const PER_LAYER = 4;
+const PER_LAYER = 3;
 const MOST = 20;
+/** Routine events only fill up a round that is shorter than this. */
+const FILL = 8;
 
 /** The events to play: the past hour's, or those of a longer window when the hour was quiet. */
 export function pickRound(all: Event[], least: number, now = Date.now()): Round {
@@ -22,7 +24,7 @@ export function pickRound(all: Event[], least: number, now = Date.now()): Round 
       // Midnight sharp is a date without a time of day: fine for "the past day", a false claim for "the past hour".
       if (e.t <= minute - hours * 60 || (hours < 24 && e.t % 1440 === 0)) continue;
       const n = perLayer.get(e.l) ?? 0;
-      if (n >= PER_LAYER || list.length >= MOST) continue;
+      if (n >= PER_LAYER || list.length >= (e.p > 1 ? MOST : FILL)) continue;
       // Two feeds can report the same earthquake.
       if (list.some((o) => o.l !== e.l && Math.abs(o.t - e.t) <= 3 && Math.hypot(o.at[0] - e.at[0], o.at[1] - e.at[1]) < 0.5)) continue;
       perLayer.set(e.l, n + 1);

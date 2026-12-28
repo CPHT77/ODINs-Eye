@@ -17,7 +17,7 @@ import { feature, mesh } from "topojson-client";
 import { GROUPS } from "../collector/lib/groups.ts";
 import type { Manifest } from "../collector/lib/manifest.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
-import { impact } from "../shared/impact.ts";
+import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, encodeLayer, type Feature, spotOf } from "../shared/mapdata.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -69,7 +69,7 @@ for (const layer of layers) {
   const levels = features.map((f) => impact(layer.id, f.properties ?? {}, now).level);
   const file = { ...map, ...(times.some(Boolean) && { t: times }), ...(levels.some(Boolean) && { p: levels }) };
   // What Play can go through: the last day's events, the ones that matter most first.
-  events.push(
+  if (!RULES[layer.id]?.tally) events.push(
     ...times
       .map((t, i) => ({ l: layer.id, i, t, p: levels[i], at: spotOf(map, i) }))
       .filter((e) => e.at && e.p > 0 && e.t > now / 60_000 - 1440 && e.t <= now / 60_000)

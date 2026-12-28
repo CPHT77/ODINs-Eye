@@ -47,6 +47,8 @@ describe("impact", () => {
     const quake = (m: number, time: string) => impact("earthquakes", { value: m, time }, now).level;
     expect([quake(6.4, "2026-12-28T10:00:00Z"), quake(4.9, "2026-12-28T10:00:00Z"), quake(3, "2026-12-28T10:00:00Z")]).toEqual([3, 2, 1]);
     expect(quake(7, "2026-11-01T10:00:00Z")).toBe(1);
+    const cut = (label: string) => impact("power-outages", { label, time: "2026-12-28T11:00:00Z" }, now).level;
+    expect([cut("12,400 customers"), cut("1,250 customers out"), cut("1 customer out")]).toEqual([3, 2, 0]);
     expect(impact("bike-share", { value: 9 }, now).level).toBe(0);
   });
   it("plays the past hour, and more when it was quiet", () => {
@@ -56,6 +58,9 @@ describe("impact", () => {
     // A date without a time of day is not "the past hours".
     expect(pickRound([at("a", 720, 3)], 0, now)).toMatchObject({ hours: 24, list: [{ l: "a" }] });
     expect(pickRound([at("a", 5, 1)], 3, now).list).toEqual([]);
+    // Routine events do not crowd out the others.
+    const many = Array.from({ length: 30 }, (_, k) => at(`l${k}`, k + 1, k < 15 ? 1 : 2));
+    expect(pickRound(many, 0, now).list.every((e) => e.p === 2)).toBe(true);
   });
 });
 

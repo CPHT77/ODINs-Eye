@@ -11,7 +11,7 @@ type Props = Record<string, any>;
 interface Rule {
   /** After this many days an item is routine. Without it the age does not count: the item is in force until it goes. */
   days?: number;
-  /** A count or an average whose time is that of the last reading: rated on the map, but nothing that just happened. */
+  /** A count, or an item whose time is that of the last reading or of its end: rated on the map, but nothing that just happened. */
   tally?: true;
   rate(p: Props, x: Record<string, any>): Level | [Level, string];
   why: string;
@@ -184,7 +184,7 @@ export const RULES: Record<string, Rule> = {
   "us-disaster-declarations": { tally: true, days: 30, rate: () => 1, why: "The US government has released disaster aid for this state." },
   "rocket-launches": { days: 2, rate: () => 1, why: "A launch closes airspace and sea areas for a time, and puts new satellites or cargo into orbit." },
   "rocket-debris-zones": { rate: (_, x) => (x.active_or_upcoming ? 2 : 1), why: "Rocket parts may fall here. Aircraft and ships are told to stay out while the notice is active." },
-  "us-sigmets": { days: 1, rate: () => 2, why: "Pilots are warned of severe turbulence, ice or storms here. Flights may take another route." },
+  "us-sigmets": { tally: true, days: 1, rate: () => 2, why: "Pilots are warned of severe turbulence, ice or storms here. Flights may take another route." },
   "travel-warnings": { tally: true, days: 14, rate: (p) => (says(p, /level 4|avoid all travel|red:|do not travel/i) ? 2 : 1), why: "A government changed its advice for this country. That affects insurance, airlines and people already there." },
 };
 

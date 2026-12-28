@@ -1,13 +1,15 @@
 /**
  * Turns the collector's output (data/*.geojson + manifest.json) into the files the site reads, in web/public/data:
  *   layers.json     every layer with its sources, licences and status
- *   m/<id>.json     where a layer's items are (compact, see shared/mapdata.ts) plus `t`, their times in minutes
- *   d/<id>-<n>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
- *   recent.json     the newest items of every layer, for the "Latest" feed
- *   baltic.json     the short summary on top of the dashboard in the Baltic picture
+ *   m/<id>.<v>.json where a layer's items are (compact, see shared/mapdata.ts) plus `t`, their times in minutes
+ *   d/<id>-<n>.<v>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
+ *   recent.<v>.json the newest items of every layer, for the "Latest" feed
+ *   baltic.<v>.json the short summary on top of the dashboard in the Baltic picture
+ *   <v> is a hash of the content: items are found by number, so files of two refreshes must never mix.
  *   base.json       coastlines and borders, so the map works offline
  *   places.json     countries and cities, for labels and for search without asking another server
  */
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { feature, mesh } from "topojson-client";
@@ -24,6 +26,7 @@ const RECENT_DAYS = 14;
 
 const read = (f: string) => JSON.parse(readFileSync(f, "utf8"));
 const write = (name: string, body: unknown) => writeFileSync(join(OUT, name), JSON.stringify(body));
+const hash = (body: unknown) => createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 10);
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "m"), { recursive: true });
@@ -56,13 +59,15 @@ for (const layer of layers) {
     return Number.isNaN(ms) ? 0 : Math.round(ms / 60_000);
   });
   const map = encodeLayer(features, size, ranges, fresh);
-  write(`m/${layer.id}.json`, times.some(Boolean) ? { ...map, t: times } : map);
   const details = features.map((f) => {
     const { firstSeen: _f, key: _k, ...rest } = f.properties ?? {};
     return rest;
   });
+  const file = times.some(Boolean) ? { ...map, t: times } : map;
+  layer.v = hash([file, details]);
+  write(`m/${layer.id}.${layer.v}.json`, file);
   for (let n = 0; n * DETAIL_CHUNK < details.length; n++)
-    write(`d/${layer.id}-${n}.json`, details.slice(n * DETAIL_CHUNK, (n + 1) * DETAIL_CHUNK));
+    write(`d/${layer.id}-${n}.${layer.v}.json`, details.slice(n * DETAIL_CHUNK, (n + 1) * DETAIL_CHUNK));
 
   if (SUMMED.includes(layer.id))
     baltic.set(
@@ -87,8 +92,6 @@ for (const layer of layers) {
   }
 }
 recent.sort((a: any, b: any) => b.t - a.t);
-write("layers.json", { generatedAt: manifest.generatedAt, layers });
-write("recent.json", recent);
 
 // Base map: Natural Earth 1:50m (public domain) through world-atlas.
 const topo = read(join(ROOT, "node_modules/world-atlas/countries-50m.json"));
@@ -143,9 +146,13 @@ const tankers = (baltic.get("shadow-fleet") ?? []).filter((s) => s.p.src !== "da
 const ships = [...new Map(tankers.reverse().map((s) => [s.p.title, s])).values()].reverse();
 const military = baltic.get("navarea-military-warnings") ?? [];
 const warnings = [...military, ...(baltic.get("navigation-warnings") ?? []).sort((a, b) => b.t - a.t)];
-write("baltic.json", [
+const brief = [
   { name: "GPS jamming", of: "gps-jamming", total: cells.filter((c) => c.p.extra?.level === "high").length, unit: "map squares with heavy jamming", items: worst },
   { name: "Drone incidents", of: "drone-incidents", total: drones.length, unit: "places with reports in 90 days", items: drones.slice(0, 3).map((s) => line(s, s.p.extra?.latest ?? s.p.title, s.p.title)) },
   { name: "Sanctioned tankers", of: "shadow-fleet", total: ships.length, unit: "heard or seen in the past 7 days", items: ships.slice(0, 3).map((s) => line(s, s.p.title, [s.p.label, s.p.extra?.sanctioned_by && `listed by ${s.p.extra.sanctioned_by}`].filter(Boolean).join(", "))) },
   { name: "Sea warnings in force", of: "navigation-warnings", total: warnings.length, unit: military.length ? `of which ${military.length} military` : "none military", items: warnings.slice(0, 3).map((s) => line(s, s.p.title)) },
-]);
+];
+const v = hash([recent, brief]);
+write(`recent.${v}.json`, recent);
+write(`baltic.${v}.json`, brief);
+write("layers.json", { generatedAt: manifest.generatedAt, v, layers });

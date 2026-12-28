@@ -30,6 +30,9 @@ export interface LayerEntry {
   style: ManifestEntry["style"];
   color?: string;
   count: number;
+  /** ODIN's EYE: hash of the layer's files, part of their names. An item is found by its number, which only holds within
+   *  one version, so positions and details from two refreshes must never meet. */
+  v?: string;
   /** How many of them are new since yesterday (docs/features/whats-new.md). */
   fresh?: number;
   /** One for a plain layer; several for a merged one. Features point into this list with `_s`. */
@@ -38,6 +41,8 @@ export interface LayerEntry {
 
 export interface Catalogue {
   generatedAt: string;
+  /** ODIN's EYE: version of recent and baltic, which also point at items by number. */
+  v?: string;
   layers: LayerEntry[];
 }
 

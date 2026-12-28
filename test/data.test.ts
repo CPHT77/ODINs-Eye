@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { Gazetteer } from "../collector/lib/gazetteer.ts";
 import { GROUPS } from "../collector/lib/groups.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { FEEDS } from "../web/src/live.ts";
@@ -9,6 +10,16 @@ import { PRESETS } from "../web/src/themes.ts";
 const DATA = join(import.meta.dirname, "../web/public/data");
 const read = (f: string) => JSON.parse(readFileSync(join(DATA, f), "utf8"));
 const sources = readdirSync(join(import.meta.dirname, "../collector/sources")).filter((f) => !f.startsWith("_")).map((f) => f.slice(0, -3));
+
+describe("places", () => {
+  it("never swaps a US town for a namesake in another state", () => {
+    const gaz = new Gazetteer();
+    expect(gaz.city("San Diego", "US", "CA")?.lon).toBeCloseTo(-117.16, 0);
+    expect(gaz.city("San Diego", "US", "FL")).toBeUndefined();
+    expect(gaz.usCountyByName("Orange", "CA")?.lon).toBeLessThan(-117);
+    expect(gaz.usCountyByName("Orange County", "FL")?.lon).toBeGreaterThan(-82);
+  });
+});
 
 describe("map files", () => {
   it("keep position and order", () => {
@@ -27,7 +38,7 @@ describe("map files", () => {
 
 // Needs `npm run data`.
 describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
-  const { layers } = read("layers.json");
+  const { layers, v } = read("layers.json");
   it("has every source in exactly one layer", () => {
     const ids = layers.flatMap((l: any) => l.sources.map((s: any) => s.id));
     expect([...ids].sort()).toEqual([...sources].sort());
@@ -36,16 +47,16 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
   it("has positions, times and details for every item", () => {
     for (const l of layers) {
       if (!l.count) continue;
-      const m = read(`m/${l.id}.json`);
+      const m = read(`m/${l.id}.${l.v}.json`);
       expect(m.n, l.id).toBe(l.count);
       if (m.t) expect(m.t.length, l.id).toBe(l.count);
       let n = 0;
-      for (let k = 0; k * DETAIL_CHUNK < l.count; k++) n += read(`d/${l.id}-${k}.json`).length;
+      for (let k = 0; k * DETAIL_CHUNK < l.count; k++) n += read(`d/${l.id}-${k}.${l.v}.json`).length;
       expect(n, l.id).toBe(l.count);
     }
   });
   it("sums up the Baltic with items that exist", () => {
-    const brief = read("baltic.json");
+    const brief = read(`baltic.${v}.json`);
     expect(brief).toHaveLength(4);
     for (const b of brief) for (const x of b.items) expect(x.i, b.name).toBeLessThan(layers.find((l: any) => l.id === x.l).count);
   });

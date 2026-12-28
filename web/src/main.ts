@@ -4,7 +4,7 @@ import "./style.css";
 import type { Theme } from "../../collector/lib/themes.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setSince, viewTest } from "./map.ts";
-import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue } from "./store.ts";
+import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
 import { type Preset, PRESETS, THEMES } from "./themes.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -144,6 +144,8 @@ async function setOn(ids: string[], on: boolean) {
       }),
     );
   }
+  // A layer's file is gone once the site has refreshed: take in the new data, these layers included.
+  if (failed.length && (await refresh())) return;
   for (const id of failed) active.delete(id);
   if (failed.length) toast(`${failed.length} ${failed.length === 1 ? "layer" : "layers"} could not be loaded`);
   for (const t of touched) drawTheme(map, t);
@@ -316,6 +318,8 @@ function drawLive() {
 let hits: Hit[] = [];
 let shownAt = 0;
 let turn = 0;
+/** While new data takes the place of the old. */
+let swapping = false;
 function closeCard() {
   turn++;
   $("card").hidden = true;
@@ -323,6 +327,8 @@ function closeCard() {
   if (document.body.dataset.tab === "item") go("map");
 }
 async function show(list: Hit[], k: number, fly = false) {
+  // What is on screen still counts by the old numbers.
+  if (swapping) return;
   hits = list;
   shownAt = k;
   const mine = ++turn;
@@ -333,7 +339,8 @@ async function show(list: Hit[], k: number, fly = false) {
     await load(id);
     d = await details(id, i);
   } catch {
-    toast("The details could not be loaded");
+    // Files of an earlier version are gone once the site has refreshed, and so is the item's number.
+    if (!(await refresh())) toast("The details could not be loaded");
     return;
   }
   if (mine !== turn) return;
@@ -485,13 +492,13 @@ $("share").addEventListener("click", async () => {
 });
 
 // ---------- start ----------
-type Cat = { generatedAt: string; layers: Layer[] };
+type Cat = { generatedAt: string; v: string; layers: Layer[] };
 const readRecent = () =>
-  Promise.all([getJson<typeof recent>("recent.json", true), getJson<Brief[]>("baltic.json", true)]).then(([r, b]) => { recent = r; brief = b; }, () => {});
+  Promise.all([getJson<typeof recent>(`recent.${version}.json`), getJson<Brief[]>(`baltic.${version}.json`)]).then(([r, b]) => { recent = r; brief = b; }, () => {});
 go("map");
 const cat = await getJson<Cat>("layers.json", true).catch(() => null);
 if (cat) {
-  setCatalogue(cat.generatedAt, cat.layers);
+  setCatalogue(cat.generatedAt, cat.v, cat.layers);
   startLive((id) => {
     if (active.has(id)) {
       drawTheme(map, byId.get(id)!.theme);
@@ -516,18 +523,23 @@ map.on("moveend", () => {
 });
 
 /** New data on the site replaces what is on screen, without a reload. */
-async function refresh() {
-  if (document.hidden) return;
+async function refresh(): Promise<boolean> {
+  if (document.hidden || swapping) return false;
   const next = await getJson<Cat>("layers.json", true).catch(() => null);
-  if (next && next.generatedAt !== generatedAt) {
-    setCatalogue(next.generatedAt, next.layers);
+  if (!next || next.v === version || swapping) return false;
+  swapping = true;
+  try {
+    setCatalogue(next.generatedAt, next.v, next.layers);
     forget();
     await readRecent();
     closeCard();
     drawLayers();
     await setOn([...active].filter((id) => byId.has(id)), true);
     toast("New data is in");
+  } finally {
+    swapping = false;
   }
+  return true;
 }
 setInterval(refresh, 10 * 60_000);
 setInterval(() => { drawLive(); if (hours) setHours(hours); }, 60_000);

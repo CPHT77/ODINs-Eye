@@ -194,8 +194,9 @@ export class Gazetteer {
     if (admin1) {
       const hit = inCountry.find((c) => c.admin1 === admin1);
       if (hit) return hit;
-      // Strict: a city of that name in another state is not the one meant.
-      if (strict) return undefined;
+      // Strict: a city of that name in another state is not the one meant. In the US that is always so: the callers
+      // fall back to the county or the state.
+      if (strict || cc?.toUpperCase() === "US") return undefined;
     }
     return inCountry[0];
   }

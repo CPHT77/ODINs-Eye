@@ -28,11 +28,14 @@ export const byId = new Map<string, Layer>();
 export const active = new Set<string>();
 export const loaded = new Map<string, Loaded>();
 export let generatedAt = "";
+/** Version of recent and baltic, see shared/catalogue.ts. */
+export let version = "";
 const chunks = new Map<string, Promise<Record<string, any>[]>>();
 const pending = new Map<string, Promise<void>>();
 
-export function setCatalogue(at: string, list: Layer[]) {
+export function setCatalogue(at: string, v: string, list: Layer[]) {
   generatedAt = at;
+  version = v;
   const live = layers.filter((l) => l.live);
   layers = [...live, ...list.filter((l) => l.count > 0)];
   byId.clear();
@@ -66,12 +69,15 @@ export function put(id: string, features: Feature[], time: number[], details?: R
 
 export function load(id: string): Promise<void> {
   if (loaded.has(id) || byId.get(id)?.live) return Promise.resolve();
-  let p = pending.get(id);
+  const v = byId.get(id)?.v;
+  const key = `${id}.${v}`;
+  let p = pending.get(key);
   if (!p) {
-    p = getJson<MapFile>(`m/${id}.json`)
-      .then((m) => put(id, decodeLayer(m).features, m.t ?? []))
-      .finally(() => pending.delete(id));
-    pending.set(id, p);
+    p = getJson<MapFile>(`m/${key}.json`)
+      // A refresh may have come in between: then the new version is what counts.
+      .then((m) => (byId.get(id)?.v === v ? put(id, decodeLayer(m).features, m.t ?? []) : load(id)))
+      .finally(() => pending.delete(key));
+    pending.set(key, p);
   }
   return p;
 }
@@ -85,7 +91,7 @@ export function forget() {
 export async function details(id: string, i: number): Promise<Record<string, any>> {
   const own = loaded.get(id)?.details;
   if (own) return own[i] ?? {};
-  const key = `${id}-${Math.floor(i / DETAIL_CHUNK)}`;
+  const key = `${id}-${Math.floor(i / DETAIL_CHUNK)}.${byId.get(id)?.v}`;
   let c = chunks.get(key);
   if (!c) {
     c = getJson<Record<string, any>[]>(`d/${key}.json`);

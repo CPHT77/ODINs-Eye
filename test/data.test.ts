@@ -95,7 +95,7 @@ describe("stories", () => {
       told(war, 1.7, [35.5, 33.89], "Israel kills Hezbollah chief of staff in strike near Beirut"),
       told(war, 2, [56.25, 26.57], "2 ships ablaze in Hormuz, Iraqi group claims Kuwait attack", "naval"),
       told(war, 2, [50.58, 26.22], "2 ships ablaze in Hormuz, Iraqi group claims Bahrain attack", "naval"),
-      told("merchant-ship-attacks", 14, [56.45, 26.2], "Acers (tanker)"),
+      told("merchant-ship-attacks", 8, [56.45, 26.2], "Acers (tanker)"),
     ]);
     expect(s[1]).toBe(s[0]);
     expect(new Set(s.slice(2)).size).toBe(1);
@@ -222,10 +222,16 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
       expect(n, l.id).toBe(l.count);
     }
   });
-  it("sums up the Baltic with items that exist", () => {
-    const brief = read(`baltic.${v}.json`);
-    expect(brief).toHaveLength(4);
-    for (const b of brief) for (const x of b.items) expect(x.i, b.name).toBeLessThan(layers.find((l: any) => l.id === x.l).count);
+  it("tells stories about items that exist, each report in one story", () => {
+    const all = read(`stories.${v}.json`);
+    const refs = all.flatMap((s: any) => s.refs.map((r: any) => `${r.l}/${r.i}`));
+    expect(new Set(refs).size).toBe(refs.length);
+    expect(refs.length).toBe(read(`events.${v}.json`).length);
+    for (const s of all) {
+      for (const r of s.refs) expect(r.i, s.title).toBeLessThan(layers.find((l: any) => l.id === r.l).count);
+      expect(s.why, s.title).not.toBe("");
+      expect(s.sources.length, s.title).toBeGreaterThan(0);
+    }
   });
   it("leaves out what matters less than the layer asks for", () => {
     for (const l of layers) {

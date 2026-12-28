@@ -5,7 +5,7 @@
  *   d/<id>-<n>.<v>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
  *   recent.<v>.json the newest items of every layer, for the "Latest" feed
  *   events.<v>.json what had a high impact when it happened, past 30 days, for Play; `s` numbers the story it tells
- *   baltic.<v>.json the short summary on top of the dashboard in the Baltic picture
+ *   stories.<v>.json the same events, one entry per story: what happened, why it matters, how sure (shared/brief.ts)
  *   <v> is a hash of the content: items are found by number, so files of two refreshes must never mix.
  *   base.json       coastlines and borders, so the map works offline
  *   places.json     countries and cities, for labels and for search without asking another server
@@ -19,6 +19,7 @@ import type { Manifest } from "../collector/lib/manifest.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, impactThen, RULES } from "../shared/impact.ts";
+import { makeStory, type Report } from "../shared/brief.ts";
 import { stories, type Told } from "../shared/stories.ts";
 import { tidy } from "../shared/words.ts";
 import { countryFinder, townFinder } from "./countries.ts";
@@ -47,11 +48,6 @@ const now = Date.now();
 const recent: unknown[] = [];
 const events: { l: string; i: number; t: number; p: number; at: [number, number]; s?: number; c?: string }[] = [];
 const told: Told[] = [];
-/** West, south, east, north of the Baltic picture. */
-const BALTIC = [3, 53.5, 31, 72];
-interface Seen { l: string; i: number; at: [number, number]; t: number; p: Record<string, any> }
-const baltic = new Map<string, Seen[]>();
-const SUMMED = ["gps-jamming", "drone-incidents", "shadow-fleet", "navigation-warnings", "navarea-military-warnings"];
 let total = 0;
 const GAZ = join(ROOT, "collector/gazetteer/data");
 type City = [string, string, string, string, number, number, number];
@@ -120,16 +116,6 @@ for (const layer of layers) {
   for (let n = 0; n * DETAIL_CHUNK < details.length; n++)
     write(`d/${layer.id}-${n}.${layer.v}.json`, details.slice(n * DETAIL_CHUNK, (n + 1) * DETAIL_CHUNK));
 
-  if (SUMMED.includes(layer.id))
-    baltic.set(
-      layer.id,
-      features.flatMap((f, i): Seen[] => {
-        const at = spotOf(map, i);
-        const inside = at && at[0] >= BALTIC[0] && at[0] <= BALTIC[2] && at[1] >= BALTIC[1] && at[1] <= BALTIC[3];
-        return inside ? [{ l: layer.id, i, at, t: times[i], p: { ...f.properties, src: layer.sources[f.properties?._s ?? 0].id } }] : [];
-      }),
-    );
-
   const floor = (now - RECENT_DAYS * 86_400_000) / 60_000;
   const newest = times
     .map((t, i) => [t, i] as const)
@@ -165,33 +151,17 @@ write("places.json", {
 });
 console.log(`${layers.length} layers from ${manifest.sources.length} sources, ${total} items, ${recent.length} recent`);
 
-// The Baltic summary.
-const line = (s: Seen, title: string, note?: string) => ({ l: s.l, i: s.i, title, note, t: s.t || undefined });
-const cells = (baltic.get("gps-jamming") ?? []).sort((a, b) => (b.p.value ?? 0) - (a.p.value ?? 0));
-const worst: ReturnType<typeof line>[] = [];
-const named = new Set<string>();
-for (const c of cells) {
-  const place = near(c.at);
-  if (named.has(place)) continue;
-  named.add(place);
-  worst.push(line(c, `Near ${place}`, `${Math.round(c.p.value)}% of aircraft affected`));
-  if (worst.length === 3) break;
-}
-const drones = (baltic.get("drone-incidents") ?? []).sort((a, b) => b.t - a.t);
-// Radar detections of ships without AIS are in the same layer, but nothing says those are sanctioned.
-const tankers = (baltic.get("shadow-fleet") ?? []).filter((s) => s.p.src !== "dark-vessel-detections").sort((a, b) => b.t - a.t);
-const ships = [...new Map(tankers.reverse().map((s) => [s.p.title, s])).values()].reverse();
-const military = baltic.get("navarea-military-warnings") ?? [];
-const warnings = [...military, ...(baltic.get("navigation-warnings") ?? []).sort((a, b) => b.t - a.t)];
-const brief = [
-  { name: "GPS jamming", of: "gps-jamming", total: cells.filter((c) => c.p.extra?.level === "high").length, unit: "map squares with heavy jamming", items: worst },
-  { name: "Drone incidents", of: "drone-incidents", total: drones.length, unit: "places with reports in 90 days", items: drones.slice(0, 3).map((s) => line(s, s.p.title, s.p.extra?.place)) },
-  { name: "Sanctioned tankers", of: "shadow-fleet", total: ships.length, unit: "heard or seen in the past 7 days", items: ships.slice(0, 3).map((s) => line(s, s.p.title, [s.p.label, s.p.extra?.sanctioned_by && `listed by ${s.p.extra.sanctioned_by}`].filter(Boolean).join(", "))) },
-  { name: "Sea warnings in force", of: "navigation-warnings", total: warnings.length, unit: military.length ? `of which ${military.length} military` : "none military", items: warnings.slice(0, 3).map((s) => line(s, s.p.title)) },
-];
 stories(told).forEach((s, k) => (events[k].s = s));
-const v = hash([recent, brief, events]);
+// One entry per story, for the brief, the cards and links to a story.
+const perStory = new Map<number, Report[]>();
+events.forEach((e, k) => {
+  const p = told[k].p;
+  const key = createHash("sha256").update(`${e.l}|${String(p.time).slice(0, 10)}|${String(p.title).toLowerCase()}`).digest("hex").slice(0, 8);
+  perStory.set(e.s!, [...(perStory.get(e.s!) ?? []), { l: e.l, i: e.i, t: e.t, at: e.at, c: e.c, key, p }]);
+});
+const all = [...perStory.values()].map(makeStory).sort((a, b) => b.t - a.t);
+const v = hash([recent, all, events]);
 write(`events.${v}.json`, events);
 write(`recent.${v}.json`, recent);
-write(`baltic.${v}.json`, brief);
+write(`stories.${v}.json`, all);
 write("layers.json", { generatedAt: manifest.generatedAt, v, layers });

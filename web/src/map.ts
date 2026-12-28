@@ -3,7 +3,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Theme } from "../../collector/lib/themes.ts";
 import { active, byId, getJson, loaded } from "./store.ts";
-import { THEMES } from "./themes.ts";
+import { BACKDROP, THEMES } from "./themes.ts";
 
 maplibregl.setWorkerUrl(new URL(workerUrl, document.baseURI).href);
 
@@ -183,13 +183,16 @@ export async function setBase(map: maplibregl.Map, to: Base) {
   }
 }
 
+const byLevel = (high: number, elevated: number, rest: number): any => ["match", ["get", "p"], 3, high, 2, elevated, rest];
+const grow = (a: number, b: number) => ["+", a, ["*", b, ["get", "v"]]];
+/** Size of a point at zoom 1, 5 and 10. */
+const RADIUS: any[] = [["+", byLevel(2, 1, 0), grow(1.6, 3)], ["+", byLevel(4, 1.5, 0), grow(3, 6)], ["+", byLevel(5, 2, 0), grow(5, 9)]];
+
 /** Three map layers per theme rather than per source, so that hundreds of sources can be on at once. */
 export function addThemes(map: maplibregl.Map) {
   // An empty layer that marks where the base map ends.
   map.addLayer({ id: "marks", type: "background", paint: { "background-opacity": 0 } });
   // Impact shows as size and a ring, so it reads on top of every layer colour: high has a wide white ring and a glow.
-  const byLevel = (high: number, elevated: number, rest: number): any => ["match", ["get", "p"], 3, high, 2, elevated, rest];
-  const grow = (a: number, b: number) => ["+", a, ["*", b, ["get", "v"]]];
   for (const t of [...themes].reverse()) {
     const color = THEMES[t].color;
     map.addSource(t, { type: "geojson", data: empty });
@@ -210,12 +213,18 @@ export function addThemes(map: maplibregl.Map) {
       paint: {
         "circle-color": THEMES[t].color,
         "circle-opacity": 0.95,
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["+", byLevel(2, 1, 0), grow(1.6, 3)], 5, ["+", byLevel(4, 1.5, 0), grow(3, 6)], 10, ["+", byLevel(5, 2, 0), grow(5, 9)]] as any,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, RADIUS[0], 5, RADIUS[1], 10, RADIUS[2]] as any,
         "circle-stroke-color": ["case", [">=", ["get", "p"], 2], C.ink, C.sea],
         "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, byLevel(1.6, 0.8, 0.6), 5, byLevel(3, 1.4, 1.2)],
       },
     });
   }
+  // Ships, cables and the like next to the event that is open.
+  map.addSource("near", { type: "geojson", data: empty });
+  const own: any = ["match", ["get", "l"], ["subsea-pipelines", "subsea-cables", "offshore-wind-farms", "nuclear-power-plants", "radiation"], THEMES.energy.color, THEMES.ships.color];
+  map.addLayer({ id: "near-fill", type: "fill", source: "near", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": own, "fill-opacity": 0.45 } });
+  map.addLayer({ id: "near-line", type: "line", source: "near", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": own, "line-width": 2.4 } });
+  map.addLayer({ id: "near-point", type: "circle", source: "near", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-color": own, "circle-radius": 5, "circle-stroke-color": C.sea, "circle-stroke-width": 1.2 } });
   map.addSource("picked", { type: "geojson", data: empty });
   map.addLayer({ id: "picked", type: "circle", source: "picked", paint: { "circle-radius": 13, "circle-opacity": 0, "circle-stroke-color": "#eeebe2", "circle-stroke-width": 2.5 } });
 }
@@ -225,14 +234,40 @@ export function drawTheme(map: maplibregl.Map, theme: Theme) {
   (map.getSource(theme) as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features } as any);
 }
 
+/** Brings the backdrop within `km` of an open event forward. Without a place: puts it back. Says what is there. */
+export function bringNear(map: maplibregl.Map, at?: [number, number], km = 0): Map<string, number> {
+  const count = new Map<string, number>();
+  const wide = km / 111;
+  const narrow = at ? wide / Math.max(0.1, Math.cos((at[1] * Math.PI) / 180)) : 0;
+  const close = (c: any): boolean => (typeof c[0] === "number" ? Math.hypot((c[0] - at![0]) / narrow, (c[1] - at![1]) / wide) <= 1 : c.some(close));
+  const features = !at ? [] : [...active].filter((id) => BACKDROP.has(id)).flatMap((id) => {
+    const some = (loaded.get(id)?.features ?? []).filter((f) => close(f.geometry.coordinates));
+    if (some.length) count.set(id, some.length);
+    return some;
+  });
+  (map.getSource("near") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features } as any);
+  return count;
+}
+
 /** Shows only what is newer than `since` (minutes since 1970) and matters at least `level`. */
 export function setShown(map: maplibregl.Map, since: number, level: number) {
+  // The backdrop stays, faint, whatever the filters say. Only "Everything" shows it like the rest.
+  const calm = level > 0;
+  const or = (faint: number, rest: any): any => (calm ? ["case", ["has", "b"], faint, rest] : rest);
+  for (const t of themes) {
+    map.setPaintProperty(`${t}-fill`, "fill-opacity", or(0.1, ["+", 0.06, ["*", 0.3, ["get", "v"]]]));
+    map.setPaintProperty(`${t}-line`, "line-opacity", or(0.28, 0.75));
+    map.setPaintProperty(`${t}-point`, "circle-opacity", or(0.4, 0.95));
+    map.setPaintProperty(`${t}-point`, "circle-stroke-opacity", or(0, 1));
+    map.setPaintProperty(`${t}-point`, "circle-radius", calm ? ["interpolate", ["linear"], ["zoom"], ...[1, 5, 10].flatMap((z, k) => [z, ["case", ["has", "b"], [0.7, 1.7, 4][k], RADIUS[k]]])] as any : ["interpolate", ["linear"], ["zoom"], 1, RADIUS[0], 5, RADIUS[1], 10, RADIUS[2]] as any);
+  }
   for (const t of themes)
     for (const [k, g, least] of [["fill", "Polygon", 0], ["line", "LineString", 0], ["point", "Point", 0], ["edge", "Polygon", 3], ["glow", "Point", 3]] as const)
       map.setFilter(`${t}-${k}`, [
         "all", ["==", ["geometry-type"], g],
-        ...(since ? [[">=", ["get", "t"], since]] : []),
-        ...(Math.max(level, least) ? [[">=", ["get", "p"], Math.max(level, least)]] : []),
+        ...(since || level || least
+          ? [["any", ...(calm && !least ? [["has", "b"]] : []), ["all", [">=", ["get", "t"], since], [">=", ["get", "p"], Math.max(level, least)]]]]
+          : []),
       ] as any);
 }
 

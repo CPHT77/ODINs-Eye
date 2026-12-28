@@ -149,6 +149,24 @@ write("places.json", {
     .sort((a, b) => b[6] - a[6])
     .map(([name, ascii, cc, , lat, lon, pop]) => [name, lon, lat, Math.round(pop / 1000), cc, ...(ascii !== name ? [ascii] : [])]),
 });
+// For the search only, and only read when somebody searches: smaller towns, all of them around the Baltic, in Ukraine and next to it.
+const CLOSE = new Set("AX BE BY CZ DE DK EE FI GB HU IS LT LV MD NL NO PL RO SE SK UA".split(" "));
+const ISLANDS: [string, number, number, string, string][] = [
+  ["Bornholm", 14.92, 55.13, "DK", "Danish island in the Baltic Sea"], ["Gotland", 18.5, 57.5, "SE", "Swedish island in the Baltic Sea"],
+  ["Öland", 16.65, 56.73, "SE", "Swedish island in the Baltic Sea"], ["Saaremaa", 22.5, 58.42, "EE", "Estonian island"],
+  ["Hiiumaa", 22.6, 58.9, "EE", "Estonian island"], ["Åland Islands", 20, 60.2, "AX", "Islands between Sweden and Finland"],
+  ["Rügen", 13.4, 54.42, "DE", "German island in the Baltic Sea"], ["Fehmarn", 11.17, 54.45, "DE", "German island in the Baltic Sea"],
+  ["Læsø", 11, 57.27, "DK", "Danish island in the Kattegat"], ["Anholt", 11.55, 56.7, "DK", "Danish island in the Kattegat"],
+  ["Heligoland", 7.89, 54.18, "DE", "German island in the North Sea"], ["Svalbard", 16, 78.5, "NO", "Norwegian islands in the Arctic"],
+  ["Snake Island", 30.2, 45.25, "UA", "Ukrainian island in the Black Sea"], ["Kaliningrad region", 21.2, 54.7, "RU", "Russian exclave on the Baltic Sea"],
+  ["Suwałki Gap", 23.2, 54.2, "PL", "Border of Poland and Lithuania"], ["Great Belt", 10.95, 55.35, "DK", "Danish strait"],
+  ["Øresund", 12.75, 55.85, "DK", "Strait between Denmark and Sweden"],
+];
+write("towns.json", [
+  ...ISLANDS,
+  ...cities.filter((c) => c[6] < 75_000 && (CLOSE.has(c[2]) || (c[2] === "RU" && c[5] < 60) || c[6] >= 30_000)).sort((a, b) => b[6] - a[6])
+    .map(([name, , cc, , lat, lon]) => [name, Math.round(lon * 100) / 100, Math.round(lat * 100) / 100, cc]),
+]);
 console.log(`${layers.length} layers from ${manifest.sources.length} sources, ${total} items, ${recent.length} recent`);
 
 stories(told).forEach((s, k) => (events[k].s = s));
@@ -159,7 +177,14 @@ events.forEach((e, k) => {
   const key = createHash("sha256").update(`${e.l}|${String(p.time).slice(0, 10)}|${String(p.title).toLowerCase()}`).digest("hex").slice(0, 8);
   perStory.set(e.s!, [...(perStory.get(e.s!) ?? []), { l: e.l, i: e.i, t: e.t, at: e.at, c: e.c, key, p }]);
 });
-const all = [...perStory.values()].map(makeStory).sort((a, b) => b.t - a.t);
+const all = [...perStory.values()].map((rs) => {
+  const story = makeStory(rs);
+  // Some data has no link of its own, such as outage schedules: then its publisher is the source.
+  const lead = rs.find((r) => r.l === story.refs[0].l && r.i === story.refs[0].i)!;
+  const from = layers.find((l) => l.id === lead.l)!.sources[lead.p._s ?? 0];
+  if (!story.sources.length && from) story.sources.push({ n: from.name, u: `https://github.com/${from.repo}` });
+  return story;
+}).sort((a, b) => b.t - a.t);
 const v = hash([recent, all, events]);
 write(`events.${v}.json`, events);
 write(`recent.${v}.json`, recent);

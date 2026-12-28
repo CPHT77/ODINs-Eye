@@ -159,7 +159,10 @@ const BAR = 48;
 export const rankOf = (s: Story, now: number) => s.w + (regionOf(s)?.plus ?? (ALLIED.has(s.c ?? "") ? 6 : 0)) - ((now - s.t) / DAY) * 5;
 /** The stories worth a minute today: at most five, by consequence. `now` in minutes. */
 export function pickBrief(all: Story[], now = Date.now() / 60_000): Story[] {
-  return all.filter((s) => s.t <= now && now - s.t <= BRIEF_DAYS * DAY && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now)).slice(0, MOST);
+  // Rationed power after a strike on the grid is part of that story, not a second one.
+  const strikes = all.filter((s) => s.refs[0].l !== "power-outages" && /power|energy|grid/i.test(s.title) && now - s.t <= 4 * DAY);
+  const told = (s: Story) => s.refs[0].l === "power-outages" && strikes.some((x) => x.c === s.c);
+  return all.filter((s) => !told(s)).filter((s) => s.t <= now && now - s.t <= BRIEF_DAYS * DAY && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now)).slice(0, MOST);
 }
 /** The first `n` sentences. */
 export const sentences = (x: string, n: number) => (x.match(/[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]+(?=\s|$)/g) ?? [x]).slice(0, n).join("").trim();

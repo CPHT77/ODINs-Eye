@@ -55,6 +55,7 @@ h1 svg{width:32px;height:32px;flex:none}
 .lay .n{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
 .lay small{display:block;color:var(--soft);font-size:13px;line-height:1.35}
 
+#update{display:block;width:100%;min-height:44px;padding:8px 14px;margin-top:8px;border-radius:8px;background:#f2cf4d;color:#1d2324;font-weight:600}#update[hidden]{display:none}
 /* Today */
 #today .sum{font:500 19px/1.35 var(--head);margin-bottom:10px}
 .meta{color:var(--soft);font-size:14px}.meta em{font-style:normal;font-weight:650;color:#1d2324;background:#f2cf4d;border-radius:4px;padding:1px 6px;margin-inline-end:7px}

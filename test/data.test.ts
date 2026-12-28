@@ -1,3 +1,4 @@
+import { pickBrief } from "../shared/brief.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -221,6 +222,13 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
       for (let k = 0; k * DETAIL_CHUNK < l.count; k++) n += read(`d/${l.id}-${k}.${l.v}.json`).length;
       expect(n, l.id).toBe(l.count);
     }
+  });
+  it("does not tell rationed power as a story of its own after a strike on the grid", () => {
+    const now = 1_000_000;
+    const s = (l: string, title: string, w: number) => ({ keys: [title], title, w, t: now - 60, c: "UA", at: [30, 50], refs: [{ l, i: 0 }] }) as any;
+    const cut = s("power-outages", "Power rationed in Kyiv region", 48);
+    expect(pickBrief([cut], now)).toHaveLength(1);
+    expect(pickBrief([cut, s("conflict-events", "Missiles hit the power grid", 54)], now).map((x) => x.title)).toEqual(["Missiles hit the power grid"]);
   });
   it("tells stories about items that exist, each report in one story", () => {
     const all = read(`stories.${v}.json`);

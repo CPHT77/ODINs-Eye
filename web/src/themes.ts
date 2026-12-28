@@ -17,6 +17,17 @@ export const THEMES: Record<Theme, { name: string; color: string }> = {
   culture: { name: "City life and oddities", color: "#d8d48a" },
 };
 
+/** What lies or sails there every day: context for an event, not an event. Drawn faint, and in full next to an event that it bears on. */
+export const BACKDROP = new Set([
+  "ship-positions", "danish-waters-ships", "shadow-fleet", "chokepoint-transits", "subsea-pipelines", "subsea-cables",
+  "offshore-wind-farms", "nuclear-power-plants", "radiation",
+]);
+/** Events that bear on ships and infrastructure around them, with how far that reaches in km. */
+export const BEARS_ON: Record<string, number> = {
+  "merchant-ship-attacks": 100, "submarine-cable-faults": 150, "gps-jamming": 120, "navarea-military-warnings": 100,
+  "navigation-warnings": 60, "shadow-fleet": 40, "drone-incidents": 60, "power-outages": 80,
+};
+
 /** Ready-made views; the first one opens the site. Ids that are not in the catalogue are skipped. */
 export interface Preset {
   id: string;
@@ -40,6 +51,12 @@ export function inRegion(p: Preset | undefined, [x, y]: [number, number], c?: st
 }
 /** Around the Baltic Sea and Denmark. Russia is in: Kaliningrad and Saint Petersburg lie on it. */
 const BALTIC = ["DK", "SE", "NO", "FI", "EE", "LV", "LT", "PL", "DE", "RU", "AX"];
+/** For a view of one country: what happens in its air, networks and power supply. */
+const HOME = [
+  "drone-incidents", "drone-incidents-earlier", "gps-jamming", "airspace-warnings", "airspace-notices", "conflict-events",
+  "poland-rcb-alerts", "major-cyber-attacks", "internet-disruptions", "submarine-cable-faults", "power-outages",
+  "nuclear-power-plants", "subsea-pipelines", "subsea-cables", "offshore-wind-farms",
+];
 export const PRESETS: Preset[] = [
   {
     id: "baltic",
@@ -52,6 +69,33 @@ export const PRESETS: Preset[] = [
       "gps-jamming", "drone-incidents", "drone-incidents-earlier", "ship-positions", "danish-waters-ships", "shadow-fleet",
       "navigation-warnings", "navarea-military-warnings", "subsea-pipelines", "subsea-cables", "offshore-wind-farms",
     ],
+  },
+  {
+    id: "poland",
+    name: "Poland",
+    box: [13.5, 48.8, 25, 55.2],
+    area: [13.8, 48.9, 24.6, 55.6],
+    countries: ["PL"],
+    region: "in Poland",
+    layers: HOME,
+  },
+  {
+    id: "germany",
+    name: "Germany",
+    box: [5.5, 47, 15.5, 55.3],
+    area: [5.5, 47, 15.3, 55.6],
+    countries: ["DE"],
+    region: "in Germany",
+    layers: HOME,
+  },
+  {
+    id: "ukraine",
+    name: "Ukraine",
+    box: [22, 44, 41, 53],
+    area: [22, 43, 60, 60],
+    countries: ["UA", "RU"],
+    region: "in Ukraine and western Russia",
+    layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents", "power-outages"],
   },
   {
     id: "world",
@@ -81,15 +125,6 @@ export const PRESETS: Preset[] = [
       "power-outages", "internet-disruptions", "nuclear-power-plants", "danish-waters-ships", "subsea-pipelines",
       "subsea-cables", "offshore-wind-farms", "chokepoint-transits", "radiation",
     ],
-  },
-  {
-    id: "ukraine",
-    name: "Ukraine",
-    box: [22, 44, 41, 53],
-    area: [22, 43, 60, 60],
-    countries: ["UA", "RU"],
-    region: "in Ukraine and western Russia",
-    layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents", "power-outages"],
   },
   {
     id: "cyber",

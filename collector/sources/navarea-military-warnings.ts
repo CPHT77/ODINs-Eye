@@ -11,6 +11,13 @@ const KINDS: Record<string, string> = {
   restricted_area: "Restricted area",
 };
 
+/** "250735Z DEC 2026" as a time. */
+export function issued(s: unknown): string | undefined {
+  const m = String(s ?? "").match(/^(\d\d)(\d\d)(\d\d)Z ([A-Z]{3}) (\d{4})$/);
+  const t = m && Date.parse(`${m[1]} ${m[4]} ${m[5]} ${m[2]}:${m[3]} UTC`);
+  return t ? new Date(t).toISOString() : undefined;
+}
+
 /** All [lon, lat] vertices of any GeoJSON geometry. */
 function vertices(g: any): [number, number][] {
   if (!g) return [];
@@ -51,6 +58,7 @@ export default defineSource({
         return point(lon, lat, {
           title: `${kind}: ${w.place || w.sea || w.area}`,
           label: kind,
+          time: issued(w.issued),
           extra: {
             warning: w.number,
             sea: w.sea ?? null,

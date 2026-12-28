@@ -149,7 +149,8 @@ h1 svg{width:32px;height:32px;flex:none}
   #mapbtns #impact-open{display:block;font-size:13px}#impact{display:none;left:auto;right:74px;top:calc(var(--head-h,112px) + 60px)}#impact.open{display:grid}
   #impact button{min-height:44px}
   /* While playing, the controls sit above the map and the card below it. */
-  #player{bottom:auto;top:calc(var(--head-h,112px) + 10px);padding:8px 12px 12px}.playing #mapbtns{display:none}
+  #player{bottom:auto;top:calc(var(--t) + 8px);width:calc(100vw - 24px);padding:8px 12px 12px}.playing #mapbtns,.playing #top{display:none}
+  .playing[data-tab=item] #dash{max-height:50%}
   #toast{bottom:180px}
   #map{top:var(--head-h,112px);bottom:calc(55px + var(--b))}
 }

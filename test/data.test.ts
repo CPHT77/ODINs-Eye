@@ -47,22 +47,28 @@ describe("impact", () => {
   const now = Date.parse("2026-12-28T12:00:00Z");
   it("rates by size and forgets old news", () => {
     const quake = (m: number, time: string) => impact("earthquakes", { value: m, time }, now).level;
-    expect([quake(6.4, "2026-12-28T10:00:00Z"), quake(4.9, "2026-12-28T10:00:00Z"), quake(3, "2026-12-28T10:00:00Z")]).toEqual([3, 2, 1]);
+    expect([quake(7.1, "2026-12-28T10:00:00Z"), quake(6.4, "2026-12-28T10:00:00Z"), quake(3, "2026-12-28T10:00:00Z")]).toEqual([3, 2, 1]);
     expect(quake(7, "2026-11-01T10:00:00Z")).toBe(1);
-    const cut = (label: string) => impact("power-outages", { label, time: "2026-12-28T11:00:00Z" }, now).level;
-    expect([cut("12,400 customers"), cut("1,250 customers out"), cut("1 customer out")]).toEqual([3, 2, 0]);
+    const cut = (label: string, extra = {}) => impact("power-outages", { label, extra, time: "2026-12-28T11:00:00Z" }, now);
+    expect(["120,000 customers", "31,000 customers out", "1451 customers", "1 customer out"].map((l) => cut(l).level)).toEqual([3, 2, 1, 0]);
+    expect(cut("120,000 customers", { percent_of_customers: 40.2 }).why).toContain("120,000 homes and firms are without power, 40% of all customers here");
     expect(impact("bike-share", { value: 9 }, now).level).toBe(0);
   });
-  it("plays the past hour, and more when it was quiet", () => {
-    const at = (l: string, ago: number, p = 1) => ({ l, i: 0, t: now / 60_000 - ago, p, at: [ago, 0] as [number, number] });
-    expect(pickRound([at("a", 5), at("b", 20), at("c", 50), at("d", 90)], 0, now)).toMatchObject({ hours: 1, list: [{ l: "a" }, { l: "b" }, { l: "c" }] });
-    expect(pickRound([at("a", 5), at("b", 100), at("c", 200)], 0, now).hours).toBe(6);
-    // A date without a time of day is not "the past hours".
-    expect(pickRound([at("a", 720, 3)], 0, now)).toMatchObject({ hours: 24, list: [{ l: "a" }] });
-    expect(pickRound([at("a", 5, 1)], 3, now).list).toEqual([]);
-    // Routine events do not crowd out the others.
-    const many = Array.from({ length: 30 }, (_, k) => at(`l${k}`, k + 1, k < 15 ? 1 : 2));
-    expect(pickRound(many, 0, now).list.every((e) => e.p === 2)).toBe(true);
+  it("tells attacks that stand out from the rest of the war news", () => {
+    const news = (title: string, status = "marked confirmed by the tracker", label = "blast") => impact("conflict-events", { title, label, time: "2026-12-28T10:00:00Z", extra: { status, reports: 1 } }, now).level;
+    expect(["Houthis hit power station in Jeddah, Saudi Arabia", "Israel kills Hezbollah chief of staff in strike near Beirut", "Iranian army says it downed US drone near Strait of Hormuz", "Two violating oil tankers blast in Hormuz after hitting mines"].map((t) => news(t))).toEqual([3, 3, 3, 3]);
+    expect(["Protesters Injure Riot Police in Beirut Clashes", "Netanyahu calls fresh anti-govt protest one week after violent clashes", "US says Iran 'lying' about tankers hitting mines in Hormuz"].map((t) => news(t))).toEqual([1, 1, 1]);
+    expect(news("Four injured in strike on apartment block")).toBe(2);
+    expect(news("Missiles hit a power station", "claimed by one side")).toBe(2);
+  });
+  it("plays high-impact events only, one per place, and looks further back when it was quiet", () => {
+    const at = (l: string, ago: number, p = 3, x = ago) => ({ l, i: 0, t: now / 60_000 - ago, p, at: [x, 0] as [number, number] });
+    expect(pickRound([at("a", 5), at("b", 20), at("c", 30), at("d", 40), at("e", 50), at("f", 90)], now)).toMatchObject({ hours: 1, list: [{ l: "a" }, { l: "b" }, { l: "c" }, { l: "d" }, { l: "e" }] });
+    expect(pickRound([at("a", 5), at("b", 100), at("c", 200), at("d", 210), at("e", 220)], now).hours).toBe(6);
+    expect(pickRound([at("a", 5, 2), at("b", 9, 1)], now).list).toEqual([]);
+    expect(pickRound([at("a", 5, 3, 10), at("a", 7, 3, 10), at("b", 9, 3, 10.2)], now).list).toHaveLength(1);
+    // A date without a time of day is not "the past hours": this one is from midnight, 12 hours ago.
+    expect(pickRound([at("a", 720), at("b", 30), at("c", 40), at("d", 50), at("e", 60)], now).hours).toBe(24);
   });
 });
 

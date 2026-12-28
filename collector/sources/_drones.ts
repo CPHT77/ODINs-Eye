@@ -48,6 +48,7 @@ export async function droneIncidents(ctx: SourceContext, keep: (date: string, si
         url: latest.url,
         extra: {
           latest: String(latest.title).slice(0, 190),
+          latest_kind: latest.category ?? null,
           country: latest.country,
           kinds: tally(g.items.map((i) => i.category))
             .map(([k, n]) => `${k} ${n}`)

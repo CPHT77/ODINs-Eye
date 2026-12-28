@@ -4,33 +4,31 @@ import type * as maplibregl from "maplibre-gl";
 export interface Event { l: string; i: number; t: number; p: number; at: [number, number] }
 export interface Round { list: Event[]; hours: number }
 
-/** Tried in turn until there is enough to see. */
-const WINDOWS = [1, 6, 24];
-const ENOUGH = 3;
-const PER_LAYER = 3;
-const MOST = 20;
-/** Routine events only fill up a round that is shorter than this. */
-const FILL = 8;
+/** Hours, tried in turn until there is enough to see. */
+const WINDOWS = [1, 6, 24, 72];
+const ENOUGH = 5;
+const PER_LAYER = 6;
+const MOST = 15;
 
-/** The events to play: the past hour's, or those of a longer window when the hour was quiet. */
-export function pickRound(all: Event[], least: number, now = Date.now()): Round {
+/** The events to play: the past hour's, or those of a longer window when the hour was quiet. High impact only. */
+export function pickRound(all: Event[], now = Date.now()): Round {
   const minute = now / 60_000;
-  const good = all.filter((e) => e.p >= Math.max(1, least) && e.t <= minute).sort((a, b) => b.p - a.p || b.t - a.t);
+  const good = all.filter((e) => e.p === 3 && e.t <= minute).sort((a, b) => b.t - a.t);
   let round: Round = { list: [], hours: WINDOWS[0] };
   for (const hours of WINDOWS) {
     const perLayer = new Map<string, number>();
     const list: Event[] = [];
     for (const e of good) {
-      // Midnight sharp is a date without a time of day: fine for "the past day", a false claim for "the past hour".
-      if (e.t <= minute - hours * 60 || (hours < 24 && e.t % 1440 === 0)) continue;
+      // Midnight or noon sharp is a date without a time of day: fine for "the past day", a false claim for "the past hour".
+      if (e.t <= minute - hours * 60 || (hours < 24 && e.t % 720 === 0)) continue;
       const n = perLayer.get(e.l) ?? 0;
-      if (n >= PER_LAYER || list.length >= (e.p > 1 ? MOST : FILL)) continue;
-      // Two feeds can report the same earthquake.
-      if (list.some((o) => o.l !== e.l && Math.abs(o.t - e.t) <= 3 && Math.hypot(o.at[0] - e.at[0], o.at[1] - e.at[1]) < 0.5)) continue;
+      if (n >= PER_LAYER || list.length >= MOST) continue;
+      // Ten headlines on one attack are one stop, and so is an attack that two sources list.
+      if (list.some((o) => Math.hypot(o.at[0] - e.at[0], o.at[1] - e.at[1]) < 0.7)) continue;
       perLayer.set(e.l, n + 1);
       list.push(e);
     }
-    round = { list: list.sort((a, b) => b.t - a.t), hours };
+    round = { list, hours };
     if (list.length >= ENOUGH) break;
   }
   return round;

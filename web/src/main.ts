@@ -539,25 +539,30 @@ const player = createPlayer({
       const d = loaded.get(f.id)!;
       return d.time.map((t, i) => ({ l: f.id, i, t, p: d.level[i], at: [d.lon[i], d.lat[i]] as [number, number] }));
     });
-    return pickRound([...live, ...events], least);
+    return pickRound([...live, ...events]);
   },
   async open(e) {
     await show([{ l: e.l, i: e.i }], 0);
     return !$("card").hidden;
   },
   close: closeCard,
-  lift: () => (phone.matches ? innerHeight * 0.2 : 0),
+  // On phones: to the middle of what the controls above and the card below leave free (style.css: the card takes half).
+  lift: () => {
+    if (!phone.matches) return 0;
+    const m = $("map").getBoundingClientRect();
+    return (m.top + m.bottom) / 2 - ($("player").getBoundingClientRect().bottom + $("tabs").getBoundingClientRect().top - innerHeight * 0.5) / 2;
+  },
   still: () => still.matches,
   tell(s) {
     document.body.classList.toggle("playing", s.on);
     $("player").hidden = !s.on;
     if (!s.on) return;
     $("play-at").textContent = `${s.k + 1} of ${s.of}`;
-    $("play-what").textContent = s.hours === 1 ? "Events of the past hour" : `Quiet past hour, so the past ${s.hours} hours`;
+    $("play-what").textContent = `High impact, past ${s.hours === 1 ? "hour" : s.hours === 72 ? "3 days" : `${s.hours} hours`}`;
     $("play-pause").textContent = s.paused ? "Resume" : "Pause";
     $("play-part").style.width = `${s.part * 100}%`;
   },
-  none: () => toast(least ? "No events of this impact in the past 24 hours" : "No events to play"),
+  none: () => toast("No high-impact events in the past 3 days"),
 });
 $("play").addEventListener("click", () => { openBases(false); openImpact(false); go("map"); player.start(); });
 $("play-pause").addEventListener("click", () => player.pause());

@@ -4,7 +4,7 @@
  *   m/<id>.<v>.json where a layer's items are (compact, see shared/mapdata.ts) plus `t`, their times in minutes
  *   d/<id>-<n>.<v>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
  *   recent.<v>.json the newest items of every layer, for the "Latest" feed
- *   events.<v>.json the last day's events with their impact, for Play
+ *   events.<v>.json the high-impact events of the past three days, for Play
  *   baltic.<v>.json the short summary on top of the dashboard in the Baltic picture
  *   <v> is a hash of the content: items are found by number, so files of two refreshes must never mix.
  *   base.json       coastlines and borders, so the map works offline
@@ -80,13 +80,13 @@ for (const layer of layers) {
     return rest;
   });
   const file = { ...map, ...(times.some(Boolean) && { t: times }), ...(levels.some(Boolean) && { p: levels }) };
-  // What Play can go through: the last day's events, the ones that matter most first.
+  // What Play can go through.
   if (!RULES[layer.id]?.tally) events.push(
     ...times
       .map((t, i) => ({ l: layer.id, i, t, p: levels[i], at: spotOf(map, i) }))
-      .filter((e) => e.at && e.p > 0 && e.t > now / 60_000 - 1440 && e.t <= now / 60_000)
-      .sort((a, b) => b.p - a.p || b.t - a.t)
-      .slice(0, 15),
+      .filter((e) => e.at && e.p === 3 && e.t > now / 60_000 - 3 * 1440 && e.t <= now / 60_000)
+      .sort((a, b) => b.t - a.t)
+      .slice(0, 60),
   );
   layer.v = hash([file, details]);
   write(`m/${layer.id}.${layer.v}.json`, file);

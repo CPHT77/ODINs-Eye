@@ -59,9 +59,9 @@ export const FOCUS: Record<string, Focus> = {
   "offshore-wind-farms": {},
 
   // Disasters, only the severe ones
-  earthquakes: { least: 3, only: ["usgs-earthquakes"] },
+  earthquakes: { least: 2, only: ["usgs-earthquakes"] },
   "gdacs-disaster-alerts": { least: 2 },
-  "copernicus-emergency-mapping": { least: 3 },
+  "copernicus-emergency-mapping": { least: 2 },
   "tropical-cyclones": { least: 2 },
   "volcano-alert-levels": { least: 2 },
 };

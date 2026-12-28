@@ -21,7 +21,8 @@ more sources, such as fuel prices, river levels and bear sightings. They are off
 The browser itself reads one feed between refreshes: USGS earthquakes of magnitude 6 and up, every minute.
 
 How much an event matters is set by fixed rules per layer in `shared/impact.ts`: high, elevated or routine, with a
-sentence on why. "Play" flies through the past hour's events, or a longer window when the hour was quiet.
+sentence on why. High means that somebody who works in defence would stop to read it. "Play" flies through the
+high-impact events of the past hour, or of the past 6, 24 or 72 hours when it was quiet, one per place.
 
 An item is as fresh as its source. Most repositories update daily or hourly; each item shows its own time.
 

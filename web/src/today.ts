@@ -1,6 +1,6 @@
 /** The Today screen: the few stories that matter most, short enough to read in a minute. What to pick is in shared/brief.ts. */
 import { BRIEF_DAYS, news, pickBrief, sentences, type Story, sumUp, SURE } from "../../shared/brief.ts";
-import { type Ahead, ahead, current, type Decision, decisionText, STAGES, THEMES_OF } from "../../shared/decisions.ts";
+import { type Ahead, ahead, current, type Decision, decisionText, related, STAGES, THEMES_OF } from "../../shared/decisions.ts";
 import { h, link } from "./dom.ts";
 import { getJson, version } from "./store.ts";
 
@@ -70,6 +70,7 @@ export function drawToday(doors: Doors) {
       s.what && h("p", {}, sentences(s.what, 1)),
       h("p", {}, h("b", {}, "Why it matters: "), sentences(s.why, 1), s.auto && h("small", {}, " Automatic text.")),
       sureLine(s),
+      ...related(s, decisions).slice(0, 1).map((x) => h("p", { class: "rel" }, h("b", {}, "Decision on the same subject: "), h("button", { class: "row-link", onclick: () => showDecision(x.id) }, x.title), ` (${STAGES[x.stage].name.toLowerCase()})`)),
       more);
   };
   box.replaceChildren(
@@ -85,9 +86,11 @@ export function drawToday(doors: Doors) {
   keepSeen();
 }
 let theme = "";
+let showDecision: (id: string) => void = () => {};
 const dayOf = (d: string, year = false) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year && { year: "numeric" }), timeZone: "UTC" });
+const when = (x: Ahead) => !x.to ? dayOf(x.d, true) : x.d.slice(0, 7) === x.to.slice(0, 7) ? `${Number(x.d.slice(8))} to ${dayOf(x.to, true)}` : `${dayOf(x.d)} to ${dayOf(x.to, true)}`;
 /** One decision: the title and why it matters, the rest on request. */
-export const decisionItem = (x: Decision, doors: Pick<Doors, "copy">, fresh = false) => h("li", {},
+export const decisionItem = (x: Decision, doors: Pick<Doors, "copy">, fresh = false) => h("li", { "data-d": x.id },
   h("h3", {}, x.title),
   h("p", { class: "meta" }, fresh && h("em", {}, "New"), `${x.who}, ${dayOf(x.d)}`),
   h("p", {}, sentences(x.why, 1)),
@@ -111,13 +114,28 @@ function decisionList(known: Set<string> | undefined, doors: Doors): Node[] {
     );
   };
   draw(!!theme);
+  showDecision = (id) => {
+    theme = "";
+    draw(true);
+    const li = box.querySelector<HTMLElement>(`[data-d="${id}"]`)!;
+    li.querySelector("details")!.open = true;
+    li.tabIndex = -1;
+    li.focus({ preventScroll: true });
+    li.scrollIntoView({ block: "start" });
+  };
+  const list = h("ol", { class: "ahead" });
+  const drawDates = (all: boolean) => list.replaceChildren(...dates.slice(0, all ? undefined : 4).map((x) => h("li", {},
+    h("time", {}, when(x)), h("div", {}, link(x.u, x.title), h("p", {}, x.note)))));
+  drawDates(false);
   return [
     h("h2", { class: "next" }, "Decisions"),
     h("p", { class: "meta" }, "What governments, the EU and NATO do about it, and how far each has come. Picked by hand, not a complete list."),
     box,
-    ...(dates.length ? [h("h2", { class: "next" }, "Dates ahead"), h("ol", { class: "ahead" }, ...dates.slice(0, 5).map((x) => h("li", {},
-      h("time", {}, `${x.to ? `${Number(x.d.slice(8))} to ${dayOf(x.to, true)}` : dayOf(x.d, true)}`),
-      h("div", {}, link(x.u, x.title), h("p", {}, x.note)))))] : []),
+    ...(dates.length ? [h("h2", { class: "next" }, "Dates ahead"), list,
+      h("div", { class: "acts" },
+        dates.length > 4 && h("button", { class: "plain", onclick: (e: Event) => { drawDates(true); (e.currentTarget as HTMLElement).remove(); } }, `Show all ${dates.length} dates`),
+        h("a", { class: "plain", href: new URL("data/dates.ics", location.href).href.replace(/^https?:/, "webcal:") }, "Subscribe in your calendar")),
+      h("p", { class: "prov" }, "The calendar adds new dates by itself. Check with the organiser before you travel.")] : []),
   ];
 }
 const ago = (ms: number) => {

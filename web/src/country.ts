@@ -2,6 +2,7 @@
 import nights from "../../collector/history/attack-nights.json";
 import type { Story } from "../../shared/brief.ts";
 import { answer, changes, daysAgo, lead, type Jamming, OFFICIAL, squares, withAttacks } from "../../shared/country.ts";
+import { POWER } from "../../shared/decisions.ts";
 import { count, type Event, type EventSet, PERIODS, ranking } from "../../shared/history.ts";
 import { isIn, type Place, PLACES } from "../../shared/places.ts";
 import { h, link } from "./dom.ts";
@@ -46,6 +47,7 @@ export function countryPage(p: Place, sets: EventSet[], today: string, x: Extras
   const neighbour = p.id === "PL" ? "PL" : p.id === "eu" ? "RO" : undefined;
   const war = p.id === "UA";
   const decided = x.decisions(p);
+  const power = POWER[only];
   const ships = set("ships");
   const atSea = ships.events.filter((e) => !e.open && e.c.some((c) => p.seas?.names.includes(c)));
   const part = (s: EventSet, events: Event[]) => ranking(events, today, 365).filter(([c]) => p.c.includes(c)).slice(0, 6).map(([c, n]) => `${nameOf(c)} ${n}`).join(", ");
@@ -62,6 +64,10 @@ export function countryPage(p: Place, sets: EventSet[], today: string, x: Extras
 
     decided.length > 0 && h("h3", {}, "Decisions"),
     decided.length > 0 && h("ol", { class: "stories" }, ...decided),
+    power && h("h3", {}, "Who decides on defence purchases"),
+    power && h("ol", { class: "steps" }, ...power.steps.map((t) => h("li", {}, t))),
+    power && h("p", {}, power.note),
+    power && h("p", { class: "prov" }, "In short, and rules change. Sources: ", ...power.sources.flatMap((s, k) => [k ? ", " : "", link(s.u, s.n)])),
 
     !war && h("h3", {}, "Drones and airspace"),
     !war && h("table", { class: "st-table st-two" },

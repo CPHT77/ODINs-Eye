@@ -1,4 +1,4 @@
-import { AHEAD, ahead, current, DECISIONS, decisionText } from "../shared/decisions.ts";
+import { AHEAD, ahead, calendar, current, DECISIONS, decisionText, POWER, related } from "../shared/decisions.ts";
 import { answer, lead, withAttacks } from "../shared/country.ts";
 import { isIn, placeById, PLACES } from "../shared/places.ts";
 import { pickBrief } from "../shared/brief.ts";
@@ -317,5 +317,20 @@ describe("decisions", () => {
   });
   it("says in a copied text how far the decision has come", () => {
     expect(decisionText(DECISIONS.find((x) => x.stage === "agreed")!)).toMatch(/Stage: agreed in principle\. .*No order/);
+  });
+  it("points from an event to decisions about the same country and subject only", () => {
+    const ids = (c: string, title: string) => related({ c, title, short: "" }, DECISIONS).map((x) => x.id);
+    expect(ids("PL", "Drone crashed near Lublin")).toContain("pl-border-drones");
+    expect(ids("PL", "Train strike")).toEqual([]);
+    expect(ids("FI", "Drone crashed")).toEqual([]);
+    expect(ids("DK", "Cyber attack on a power company")).not.toContain("dk-threat-2026");
+  });
+  it("makes a calendar that ends on the right day, with short lines", () => {
+    const text = calendar(AHEAD, "2026-12-28T19:00:00.000Z");
+    expect(text).toContain("DTSTART;VALUE=DATE:20270120\r\nDTEND;VALUE=DATE:20270122");
+    expect(text).toContain("DTSTAMP:20261228T190000Z");
+    for (const line of text.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    for (const x of AHEAD) expect(x.to ?? x.d >= x.d, x.title).toBeTruthy();
+    for (const x of Object.values(POWER)) expect(x.sources.length).toBeGreaterThan(0);
   });
 });

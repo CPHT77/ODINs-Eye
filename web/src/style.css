@@ -62,6 +62,9 @@ h1 svg{width:32px;height:32px;flex:none}
 .wide{width:100%;min-height:44px;margin-top:8px}
 .ahead li{display:grid;grid-template-columns:104px 1fr;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}.ahead li:last-child{border:0}.ahead time,.ahead p{color:var(--soft);font-size:14px}.ahead p{margin-top:3px}
 #stats-body .stories{max-width:70ch}#stats-body .stories h3{margin:0}
+.rel .row-link{display:inline;text-align:start}#today a.plain{display:inline-flex;align-items:center;text-decoration:none}
+#today .stories li:focus{outline:none}#today .stories li{scroll-margin-top:64px}
+.steps{list-style:decimal;padding-inline-start:22px;display:grid;gap:6px;max-width:70ch}
 /* A country's page */
 .modes{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:14px}.modes button{padding:0 16px;min-height:42px}.modes [aria-pressed=true]{background:var(--ink);color:var(--sea);font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:16px}.chips button{flex:none;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:8px}.chips [aria-pressed=true]{background:var(--raise);border-color:var(--ink);font-weight:600}

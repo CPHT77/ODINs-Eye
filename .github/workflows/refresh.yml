@@ -3,7 +3,7 @@
 name: Refresh and publish
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "47 * * * *"
   push:
     branches: [main]
   workflow_dispatch:

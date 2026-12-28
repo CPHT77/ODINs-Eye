@@ -39,7 +39,7 @@ writes its records.
   DroneLedger show as "Reported, not counted".
 - **Drone sightings, ship attacks and cyber attacks** are read from their sources on every refresh. Each set has an `even`
   date: before it the source covered fewer events, so the page makes no comparison.
-- **All high-impact events** is the site's own record. Most sources forget events after days or weeks, so every refresh
+- **All high-impact events** is the site's own record. `reports` in `log.json` holds every report, `events` counts them once per event. Most sources forget events after days or weeks, so every refresh
   adds to `log.json`. It lives in the workflow's cache, with the published copy as backup.
 
 ## Run it

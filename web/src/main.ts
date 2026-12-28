@@ -4,13 +4,14 @@ import "./style.css";
 import type { Theme } from "../../collector/lib/themes.ts";
 import { impact, impactThen, LEVELS } from "../../shared/impact.ts";
 import { routeOf } from "../../shared/routes.ts";
+import { fields, kind } from "../../shared/words.ts";
 import { createAnim, frameRoute, sceneOf } from "./anim.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
 import { createPlayer, type Event as Playable, NEAR, pickRound } from "./play.ts";
 import { drawStats, drawTeaser } from "./stats.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
-import { type Preset, PRESETS, THEMES } from "./themes.ts";
+import { inRegion, type Preset, PRESETS, THEMES } from "./themes.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Builds an element. Text always goes in as text: titles and links come from hundreds of strangers' files. */
@@ -36,6 +37,13 @@ const ago = (ms: number) => {
   if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
   return `${Math.round(m / 1440)} days ago`;
 };
+/** Midnight or noon sharp is how sources write a day without a time: then only the day is known. */
+const when = (iso: string) => {
+  const ms = Date.parse(iso);
+  if (ms % 43_200_000) return `${new Date(ms).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} (${ago(ms)})`;
+  const days = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(iso.slice(0, 10))) / 86_400_000);
+  return `${new Date(ms).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" })} (${days < 1 ? "today" : days === 1 ? "yesterday" : `${days} days ago`})`;
+};
 /** A repository on GitHub, or the publisher's own page. */
 const repoLink = (r: string) => (r.startsWith("https:") ? link(r, new URL(r).hostname.replace("www.", "")) : link(`https://github.com/${r}`, r));
 const terms = (s?: string) => (!s || s === "unspecified" ? undefined : s.replace("repo unspecified", "repository states no licence"));
@@ -52,7 +60,7 @@ let hours = 0;
 let least = 0;
 let events: Playable[] = [];
 let places: Awaited<ReturnType<typeof addBase>> | undefined;
-let recent: { l: string; i: number; t: number; title?: string; label?: string; at: [number, number] }[] = [];
+let recent: { l: string; i: number; t: number; title?: string; label?: string; at: [number, number]; c?: string }[] = [];
 
 // ---------- where to start: the link, else the last visit, else the Watch view ----------
 interface State { c: [number, number]; z: number; on: string[]; h: number; m: Base; p: number }
@@ -122,7 +130,6 @@ $("tabs").addEventListener("click", (e) => {
 });
 $("sources-close").addEventListener("click", () => go("map"));
 $("stats-close").addEventListener("click", () => go("map"));
-drawTeaser(() => go("stats"));
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (player.on) player.stop();
@@ -267,8 +274,18 @@ function openImpact(open: boolean) {
 }
 $("impact-open").addEventListener("click", () => { openBases(false); openImpact(!$("impact").classList.contains("open")); });
 
+// ---------- old data ----------
+const STALE_HOURS = 3;
+/** The site is rebuilt every hour. When that stops, nothing on it may look current. */
+function drawStale() {
+  const old = generatedAt ? (Date.now() - Date.parse(generatedAt)) / 3_600_000 : 0;
+  $("stale").hidden = old <= STALE_HOURS;
+  if (old > STALE_HOURS) $("stale").textContent = `Data is ${old < 48 ? `${Math.floor(old)} hours` : `${Math.floor(old / 24)} days`} old. The hourly update has not come through.`;
+}
+
 // ---------- dashboard ----------
 function dashboard() {
+  drawStale();
   const sees = viewTest(map);
   const perTheme = new Map<Theme, number>();
   let shown = 0;
@@ -283,14 +300,13 @@ function dashboard() {
   }
   const all = layers.filter((l) => !l.live).flatMap((l) => l.sources);
   const good = all.filter((s) => s.status === "ok").length;
-  const fresh = [...active].reduce((a, id) => a + (byId.get(id)?.fresh ?? 0), 0);
   const fig = (n: string, text: string) => h("div", {}, h("b", {}, n), h("span", {}, text));
   $("figures").replaceChildren(
     fig(num(shown), "items in view"),
-    fig(num(fresh), "new since yesterday"),
     h("button", { onclick: () => go("sources") }, h("b", {}, `${good} of ${all.length}`), h("span", {}, "sources working")),
     fig(ago(Date.parse(generatedAt)).replace(" ago", ""), "since the last refresh"),
   );
+  drawTeaser(() => go("stats"), chosen);
   drawBrief();
   const rows = [...perTheme].filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   const max = rows[0]?.[1] ?? 1;
@@ -323,12 +339,12 @@ function drawLatest(sees = viewTest(map)) {
   const here = $<HTMLInputElement>("latest-here").checked;
   const live = [...active].filter((id) => byId.get(id)?.live && loaded.has(id)).flatMap((id) => {
     const d = loaded.get(id)!;
-    return d.time.map((t, i) => ({ l: id, i, t, title: d.details![i].title, label: d.details![i].label, at: [d.lon[i], d.lat[i]] as [number, number] }));
+    return d.time.map((t, i) => ({ l: id, i, t, title: d.details![i].title, label: d.details![i].label, at: [d.lon[i], d.lat[i]] as [number, number], c: undefined as string | undefined }));
   });
   const perLayer = new Map<string, number>();
   const cap = active.size > 3 ? 4 : 15;
   const list = [...live, ...recent]
-    .filter((r) => active.has(r.l) && r.t >= since && levelOf(r) >= least && (!here || sees(...r.at)))
+    .filter((r) => active.has(r.l) && r.t >= since && levelOf(r) >= least && inRegion(chosen, r.at, r.c) && (!here || sees(...r.at)))
     .sort((a, b) => b.t - a.t)
     .filter((r) => {
       const n = (perLayer.get(r.l) ?? 0) + 1;
@@ -342,7 +358,7 @@ function drawLatest(sees = viewTest(map)) {
           const l = byId.get(r.l)!;
           return h("li", {}, h("button", { onclick: () => show([{ l: r.l, i: r.i }], 0, true) },
             h("span", { class: levelOf(r) === 3 ? "dot hi" : "dot", color: THEMES[l.theme].color }),
-            h("span", {}, [r.title ?? l.name, r.label].filter(Boolean).join(" · ")),
+            h("span", {}, [r.title ?? l.name, kind(r.l, r.label)].filter(Boolean).join(" · ")),
             h("small", {}, `${l.name}, ${ago(r.t * 60_000)}`)));
         })
       : [h("li", { class: "empty" }, "No dated items for these layers.")]),
@@ -401,6 +417,7 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
   const route = level === 3 ? routeOf(id, d, at) : undefined;
   const why = route?.why ?? rated.why;
   const watch = route?.watch ?? rated.watch;
+  const said = d.label !== undefined ? kind(id, d.label) : d.value !== undefined ? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}` : undefined;
   const pic = h("div");
   const card = $("card");
   card.replaceChildren(h("div", {},
@@ -412,16 +429,16 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
         : h("span"),
       h("button", { class: "plain", onclick: closeCard }, "Close")),
     h("p", { class: "of" }, h("span", { class: "dot", color: THEMES[layer.theme].color }), layer.name),
-    h("h3", {}, String(route?.title ?? d.title ?? layer.name)),
-    (d.label ?? d.value) !== undefined && h("p", { class: "val" }, String(d.label ?? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}`)),
+    h("h3", {}, String(d.title ?? layer.name)),
+    said && h("p", { class: "val" }, said),
     level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`), h("p", {}, h("b", {}, "Why it matters: "), why), watch && h("p", {}, h("b", {}, "What to watch: "), watch),
       route && h("p", {}, h("b", {}, "The path: "), route.basis, route.source && " ", route.source && link(route.source.url, route.source.name))),
     h("dl", {},
       ...[
-        ["Time", d.time && !Number.isNaN(Date.parse(d.time)) ? `${new Date(d.time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} (${ago(Date.parse(d.time))})` : undefined],
-        ...Object.entries(d.extra ?? {}),
+        ["Time", d.time && !Number.isNaN(Date.parse(d.time)) ? when(d.time) : undefined],
+        ...fields(d.extra),
         ["Position", `${at[1].toFixed(3)}, ${at[0].toFixed(3)}`],
-      ].filter(([, v]) => v !== undefined && v !== null && v !== "").flatMap(([key, v]) => [h("dt", {}, String(key).replaceAll("_", " ")), h("dd", {}, String(v))])),
+      ].filter(([, v]) => v !== undefined && v !== null && v !== "").flatMap(([key, v]) => [h("dt", {}, String(key)), h("dd", {}, String(v))])),
     img && pic,
     url && h("p", {}, link(url, "Open the original")),
     h("p", { class: "prov" }, "Source: ", feed ? link(feed.site, feed.credit) : repoLink(src.repo),
@@ -559,8 +576,7 @@ const player = createPlayer({
       return d.time.map((t, i) => ({ l: f.id, i, t, p: d.level[i], at: [d.lon[i], d.lat[i]] as [number, number] }));
     });
     // Only what the selected view shows: its layers, its region and its time frame.
-    const [w, s, e, n] = chosen?.area ?? [-180, -90, 180, 90];
-    return pickRound([...live, ...events].filter((x) => active.has(x.l) && x.at[0] >= w && x.at[0] <= e && x.at[1] >= s && x.at[1] <= n), hours);
+    return pickRound([...(live as Playable[]), ...events].filter((x) => active.has(x.l) && inRegion(chosen, x.at, x.c)), hours);
   },
   async open(e) {
     // An event of last week is shown with the impact it had then.
@@ -659,7 +675,7 @@ async function refresh(): Promise<boolean> {
   return true;
 }
 setInterval(refresh, 10 * 60_000);
-setInterval(() => { drawLive(); if (hours) setHours(hours); }, 60_000);
+setInterval(() => { drawLive(); drawStale(); if (hours) setHours(hours); }, 60_000);
 document.addEventListener("visibilitychange", refresh);
 
 if (!framed && import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

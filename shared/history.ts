@@ -14,6 +14,8 @@ export interface Event {
   by?: string;
   /** Not counted: reported but not confirmed. */
   open?: true;
+  /** Number of reports about it, when more than one. */
+  n?: number;
 }
 export interface EventSet {
   id: string;

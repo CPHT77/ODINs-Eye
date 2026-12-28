@@ -2,7 +2,7 @@
  * Writes the records behind the Statistics page, in web/public/data. Runs after build-data.ts, which empties that folder.
  *   history.json  events by day and place: airspace violations, drone reports, ship attacks, major cyber attacks
  *   log.json      every high-impact event this site has shown. Its sources forget events after days or weeks, so the site
- *                 keeps them itself: each run adds to data/log.json, and to the copy on the published site (LOG_URL)
+ *                 keeps them itself: each run adds to data/log.json (one entry per report, counted once per event), and to the copy on the published site (LOG_URL)
  *                 in case that is lost.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,7 +19,9 @@ import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
 import type { Event, EventSet, HistoryFile } from "../shared/history.ts";
 import { impact, RULES } from "../shared/impact.ts";
-import { countryFinder } from "./countries.ts";
+import { incidents } from "../shared/stories.ts";
+import { tidy } from "../shared/words.ts";
+import { countryFinder, townFinder } from "./countries.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const DATA = process.env.DATA_DIR ?? join(ROOT, "data");
@@ -133,8 +135,11 @@ const history: HistoryFile = { generatedAt: new Date().toISOString(), sets: [air
 writeFileSync(join(OUT, "history.json"), JSON.stringify(history));
 
 // ---------- the site's own log ----------
+/** One report as the log keeps it. `at` and `m` (minutes) let later runs tell which reports are about one event. */
+interface Report extends Event { at?: [number, number]; m?: number; l?: string }
+interface Log { since: string; names: Record<string, string>; events: Event[]; /** Every report ever kept; `events` counts them once per event. */ reports?: Report[] }
 const file = join(DATA, "log.json");
-const logs: { since: string; events: Event[] }[] = [];
+const logs: Log[] = [];
 if (existsSync(file)) logs.push(read(file));
 if (process.env.LOG_URL) {
   try {
@@ -147,26 +152,49 @@ if (process.env.LOG_URL) {
 }
 const topo = read(join(ROOT, "node_modules/world-atlas/countries-50m.json"));
 const countryAt = countryFinder((feature(topo, topo.objects.countries) as any).features, (n) => gaz.country(n)?.iso2);
+const near = townFinder(read(join(ROOT, "collector/gazetteer/data/cities.json")));
 const manifest: Manifest = read(join(DATA, "manifest.json"));
 manifest.sources = manifest.sources.filter((s) => inFocus(GROUPS)(s.id));
-/** News sites carry each other's stories: the same headline on the same day is one event. */
-const key = (e: Event) => `${e.d}|${e.k}|${e.t.toLowerCase()}`;
-const log = new Map(logs.flatMap((l) => l.events).map((e) => [key(e), e] as const));
+const key = (e: Event, title = e.t) => `${e.d}|${e.k}|${title.toLowerCase()}`;
+const log = new Map<string, Report>(logs.flatMap((l): Report[] => l.reports ?? l.events).map((e) => [key(e), e] as const));
 const names: Record<string, string> = {};
 for (const layer of planLayers(manifest, GROUPS)) {
   names[layer.id] = layer.name;
   if (RULES[layer.id]?.tally || !FOCUS[layer.id]) continue;
   const lists = layer.sources.map((s) => (existsSync(join(DATA, `${s.id}.geojson`)) ? read(join(DATA, `${s.id}.geojson`)).features : []));
   for (const f of mergeFeatures(lists, GROUPS.find((g) => g.id === layer.id)?.dedupe).features) {
-    const p: Record<string, any> = f.properties ?? {};
-    const d = String(p.time ?? "").slice(0, 10);
-    if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > today || f.geometry?.type !== "Point" || impact(layer.id, p).level < 3) continue;
-    const at = countryAt(...(f.geometry.coordinates as [number, number]));
-    const e: Event = { d, c: at ? [at] : [], k: layer.id, t: String(p.title ?? layer.name).slice(0, 200), u: web(p.url) };
-    if (!log.has(key(e))) log.set(key(e), e);
+    const raw: Record<string, any> = f.properties ?? {};
+    const d = String(raw.time ?? "").slice(0, 10);
+    if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > today || f.geometry?.type !== "Point") continue;
+    const spot = f.geometry.coordinates.slice(0, 2) as [number, number];
+    const p = tidy(layer.id, raw, spot, near);
+    const c = countryAt(...spot);
+    const e: Report = {
+      d, c: c ? [c] : [], k: layer.id, t: String(p.title ?? layer.name).slice(0, 200), u: web(p.url),
+      at: spot.map((n) => Math.round(n * 100) / 100) as [number, number], m: Math.round(Date.parse(raw.time) / 60_000), l: typeof p.label === "string" ? p.label.slice(0, 60) : undefined,
+    };
+    // Kept earlier under the source's own title, or without a position: the better copy takes its place.
+    const old = key(e, String(raw.title ?? layer.name).slice(0, 200));
+    const known = log.has(old) || log.has(key(e));
+    if (!known && impact(layer.id, p).level < 3) continue;
+    log.delete(old);
+    log.set(key(e), e);
   }
 }
-const own = { since: logs.map((l) => l.since).sort()[0] ?? today, names, events: [...log.values()].sort(newest) };
+const reports = [...log.values()].sort(newest);
+const event = incidents(reports.map((r) => ({
+  l: r.k, t: r.m ?? Date.parse(r.d) / 60_000, at: r.at ?? [NaN, NaN],
+  p: { title: r.t, label: r.l, extra: { country: r.c[0] } },
+})));
+const events: Event[] = [];
+const perEvent = new Map<number, Report[]>();
+reports.forEach((r, i) => perEvent.set(event[i], [...(perEvent.get(event[i]) ?? []), r]));
+for (const list of perEvent.values()) {
+  // The day it was first reported; the words of the report that came last, which knows most.
+  const { d, c, k, t, u } = { ...list[0], d: list.at(-1)!.d };
+  events.push({ d, c: c.length ? c : (list.find((r) => r.c.length)?.c ?? []), k, t, u, ...(list.length > 1 && { n: list.length }) });
+}
+const own: Log = { since: logs.map((l) => l.since).sort()[0] ?? today, names, events: events.sort(newest), reports };
 writeFileSync(file, JSON.stringify(own));
 writeFileSync(join(OUT, "log.json"), JSON.stringify(own));
-console.log(`history: ${history.sets.map((s) => `${s.id} ${s.events.length}`).join(", ")}, log ${own.events.length} since ${own.since}`);
+console.log(`history: ${history.sets.map((s) => `${s.id} ${s.events.length}`).join(", ")}, log ${own.events.length} events from ${reports.length} reports since ${own.since}`);

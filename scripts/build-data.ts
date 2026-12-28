@@ -20,6 +20,9 @@ import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, impactThen, RULES } from "../shared/impact.ts";
 import { stories, type Told } from "../shared/stories.ts";
+import { tidy } from "../shared/words.ts";
+import { countryFinder, townFinder } from "./countries.ts";
+import { Gazetteer } from "../collector/lib/gazetteer.ts";
 import { DETAIL_CHUNK, encodeLayer, type Feature, spotOf } from "../shared/mapdata.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -42,7 +45,7 @@ manifest.sources = manifest.sources.filter((s) => inFocus(GROUPS)(s.id));
 const layers = planLayers(manifest, GROUPS);
 const now = Date.now();
 const recent: unknown[] = [];
-const events: { l: string; i: number; t: number; p: number; at: [number, number]; s?: number }[] = [];
+const events: { l: string; i: number; t: number; p: number; at: [number, number]; s?: number; c?: string }[] = [];
 const told: Told[] = [];
 /** West, south, east, north of the Baltic picture. */
 const BALTIC = [3, 53.5, 31, 72];
@@ -50,6 +53,19 @@ interface Seen { l: string; i: number; at: [number, number]; t: number; p: Recor
 const baltic = new Map<string, Seen[]>();
 const SUMMED = ["gps-jamming", "drone-incidents", "shadow-fleet", "navigation-warnings", "navarea-military-warnings"];
 let total = 0;
+const GAZ = join(ROOT, "collector/gazetteer/data");
+type City = [string, string, string, string, number, number, number];
+const cities: City[] = read(join(GAZ, "cities.json"));
+const near = townFinder(cities);
+const topo = read(join(ROOT, "node_modules/world-atlas/countries-50m.json"));
+const gaz = new Gazetteer();
+const countryAt = countryFinder((feature(topo, topo.objects.countries) as any).features, (n) => gaz.country(n)?.iso2);
+/** A point of the item, before it is packed. */
+const corner = (f: Feature): [number, number] | undefined => {
+  let c: any = f.geometry?.coordinates;
+  while (Array.isArray(c?.[0])) c = c[0];
+  return typeof c?.[0] === "number" ? [c[0], c[1]] : undefined;
+};
 
 for (const layer of layers) {
   const lists = layer.sources.map((s): Feature[] => {
@@ -57,6 +73,7 @@ for (const layer of layers) {
     return existsSync(f) ? read(f).features : [];
   });
   const all = mergeFeatures(lists, GROUPS.find((g) => g.id === layer.id)?.dedupe);
+  all.features = all.features.map((f) => ({ ...f, properties: tidy(layer.id, f.properties ?? {}, corner(f), near) }));
   const { least = 0, theme = layer.theme } = FOCUS[layer.id];
   layer.theme = theme;
   // Items below the least impact are left out; the others move up, and `fresh` points at them by number.
@@ -90,7 +107,7 @@ for (const layer of layers) {
     const high = times
       .flatMap((t, i) => {
         const at = spotOf(map, i);
-        return at ? [{ l: layer.id, i, t, p: impactThen(layer.id, features[i].properties ?? {}).level, at }] : [];
+        return at ? [{ l: layer.id, i, t, p: impactThen(layer.id, features[i].properties ?? {}).level, at, c: countryAt(...at) }] : [];
       })
       .filter((e) => e.p === 3 && e.t > now / 60_000 - EVENT_DAYS * 1440 && e.t <= now / 60_000)
       .sort((a, b) => b.t - a.t)
@@ -122,13 +139,12 @@ for (const layer of layers) {
   for (const [t, i] of newest) {
     const p = features[i].properties ?? {};
     const at = spotOf(map, i);
-    if (at) recent.push({ l: layer.id, i, t, title: p.title, label: p.label, at });
+    if (at) recent.push({ l: layer.id, i, t, title: p.title, label: p.label, at, c: countryAt(...at) });
   }
 }
 recent.sort((a: any, b: any) => b.t - a.t);
 
 // Base map: Natural Earth 1:50m (public domain) through world-atlas.
-const topo = read(join(ROOT, "node_modules/world-atlas/countries-50m.json"));
 const round = (v: any): any => (typeof v[0] === "number" ? v.map((n: number) => Math.round(n * 100) / 100) : v.map(round));
 const slim = (g: any) => ({ type: g.type, coordinates: round(g.coordinates) });
 const land = feature(topo, topo.objects.land) as any;
@@ -137,9 +153,6 @@ write("base.json", {
   borders: { type: "Feature", properties: {}, geometry: slim(mesh(topo, topo.objects.countries, (a: any, b: any) => a !== b)) },
 });
 
-const GAZ = join(ROOT, "collector/gazetteer/data");
-type City = [string, string, string, string, number, number, number];
-const cities: City[] = read(join(GAZ, "cities.json"));
 const people = new Map<string, number>();
 for (const c of cities) people.set(c[2], (people.get(c[2]) ?? 0) + c[6]);
 write("places.json", {
@@ -152,17 +165,7 @@ write("places.json", {
 });
 console.log(`${layers.length} layers from ${manifest.sources.length} sources, ${total} items, ${recent.length} recent`);
 
-// The Baltic summary. Jamming comes as grid cells, so it is named after the nearest city.
-const near = ([lon, lat]: [number, number]) => {
-  let best = "";
-  let d = Infinity;
-  for (const c of cities) {
-    if (c[6] < 60_000) continue;
-    const k = ((c[5] - lon) * Math.cos((lat * Math.PI) / 180)) ** 2 + (c[4] - lat) ** 2;
-    if (k < d) [d, best] = [k, c[0]];
-  }
-  return best;
-};
+// The Baltic summary.
 const line = (s: Seen, title: string, note?: string) => ({ l: s.l, i: s.i, title, note, t: s.t || undefined });
 const cells = (baltic.get("gps-jamming") ?? []).sort((a, b) => (b.p.value ?? 0) - (a.p.value ?? 0));
 const worst: ReturnType<typeof line>[] = [];
@@ -182,7 +185,7 @@ const military = baltic.get("navarea-military-warnings") ?? [];
 const warnings = [...military, ...(baltic.get("navigation-warnings") ?? []).sort((a, b) => b.t - a.t)];
 const brief = [
   { name: "GPS jamming", of: "gps-jamming", total: cells.filter((c) => c.p.extra?.level === "high").length, unit: "map squares with heavy jamming", items: worst },
-  { name: "Drone incidents", of: "drone-incidents", total: drones.length, unit: "places with reports in 90 days", items: drones.slice(0, 3).map((s) => line(s, s.p.extra?.latest ?? s.p.title, s.p.title)) },
+  { name: "Drone incidents", of: "drone-incidents", total: drones.length, unit: "places with reports in 90 days", items: drones.slice(0, 3).map((s) => line(s, s.p.title, s.p.extra?.place)) },
   { name: "Sanctioned tankers", of: "shadow-fleet", total: ships.length, unit: "heard or seen in the past 7 days", items: ships.slice(0, 3).map((s) => line(s, s.p.title, [s.p.label, s.p.extra?.sanctioned_by && `listed by ${s.p.extra.sanctioned_by}`].filter(Boolean).join(", "))) },
   { name: "Sea warnings in force", of: "navigation-warnings", total: warnings.length, unit: military.length ? `of which ${military.length} military` : "none military", items: warnings.slice(0, 3).map((s) => line(s, s.p.title)) },
 ];

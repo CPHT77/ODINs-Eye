@@ -45,9 +45,13 @@ const KNOWN: Known[] = [
 /** The part of Yemen that the Houthis hold and fire from. */
 const HOUTHI: Place = [44, 16.4, "Houthi-held Yemen"];
 
-export function routeOf(layer: string, p: Record<string, any>, at: [number, number]): Route | undefined {
+/** What was read from the reports by hand about this item, if anything. */
+export function knownRoute(layer: string, p: Record<string, any>, at: [number, number]): Route | undefined {
   const day = String(p.time ?? "").slice(0, 10);
-  const known = KNOWN.find((k) => k.layer === layer && k.day === day && Math.hypot(k.near[0] - at[0], k.near[1] - at[1]) < 0.5);
+  return KNOWN.find((k) => k.layer === layer && k.day === day && Math.hypot(k.near[0] - at[0], k.near[1] - at[1]) < 0.5);
+}
+export function routeOf(layer: string, p: Record<string, any>, at: [number, number]): Route | undefined {
+  const known = knownRoute(layer, p, at);
   if (known) return known;
   const title = String(p.title ?? "");
   // Fired across the border from the part of Yemen that they hold: the direction is known, the launch site is not.

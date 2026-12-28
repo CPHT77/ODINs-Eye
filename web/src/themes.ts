@@ -25,15 +25,29 @@ export interface Preset {
   themes?: Theme[];
   /** Where the map goes: west, south, east, north. Without it the map stays where it is. */
   box?: [number, number, number, number];
-  /** Play stays inside this area, for a view that is about a region: west, south, east, north. */
+  /** For a view that is about a region: Play, the lists and the numbers stay inside this area: west, south, east, north. */
   area?: [number, number, number, number];
+  /** Of what lies in the area, on land only these countries. Things at sea have none and always count. */
+  countries?: string[];
+  /** What the region is called in a sentence. */
+  region?: string;
 }
+/** Whether something belongs to the view's region. `c` is its country, when known. */
+export function inRegion(p: Preset | undefined, [x, y]: [number, number], c?: string) {
+  if (!p?.area) return true;
+  const [w, s, e, n] = p.area;
+  return x >= w && x <= e && y >= s && y <= n && (!c || !p.countries || p.countries.includes(c));
+}
+/** Around the Baltic Sea and Denmark. Russia is in: Kaliningrad and Saint Petersburg lie on it. */
+const BALTIC = ["DK", "SE", "NO", "FI", "EE", "LV", "LT", "PL", "DE", "RU", "AX"];
 export const PRESETS: Preset[] = [
   {
     id: "baltic",
     name: "Baltic picture",
     box: [5, 53.8, 30, 65],
     area: [3, 53, 31, 72],
+    countries: BALTIC,
+    region: "around the Baltic Sea",
     layers: [
       "gps-jamming", "drone-incidents", "drone-incidents-earlier", "ship-positions", "danish-waters-ships", "shadow-fleet",
       "navigation-warnings", "navarea-military-warnings", "subsea-pipelines", "subsea-cables", "offshore-wind-farms",
@@ -73,6 +87,8 @@ export const PRESETS: Preset[] = [
     name: "Ukraine",
     box: [22, 44, 41, 53],
     area: [22, 43, 60, 60],
+    countries: ["UA", "RU"],
+    region: "in Ukraine and western Russia",
     layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents", "power-outages"],
   },
   {

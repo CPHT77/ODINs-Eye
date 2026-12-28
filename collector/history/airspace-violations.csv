@@ -1,0 +1,142 @@
+date,countries,by,kind,status,what
+2022-02-24,RO,UA,aircraft,entry,Ukrainian Su-27 lost contact with its base and was escorted to Bacău air base
+2022-03-02,SE,RU,aircraft,entry,Four Russian Su-24 and Su-27 jets violated airspace east of Gotland
+2022-03-10,HR HU RO,?,drone,entry,Tu-141 drone crossed three countries and crashed in Zagreb; its origin is disputed
+2022-03-13,RO,RU,drone,entry,Orlan-10 drone crashed in Bistrița-Năsăud County
+2022-04-29,SE,RU,aircraft,entry,Russian An-30 violated airspace south of Blekinge for under a minute
+2022-11-15,PL,UA,missile,entry,Stray Ukrainian air-defence missile hit a grain facility in Przewodów and killed two people
+2022-12-16,PL,RU,missile,entry,Russian Kh-55 cruise missile crossed into Poland; its remains were found months later
+2023-02-10,MD,RU,missile,entry,Russian missile crossed Moldovan airspace; the Russian ambassador was summoned
+2023-08-01,PL,BY,aircraft,entry,Two Belarusian helicopters entered Poland
+2023-09-04,RO,RU,drone,entry,Drone fell at Plauru; the fragments were found days later
+2023-09-13,RO,RU,drone,entry,Drone fragments found at Nufăru and Victoria in Tulcea after an attack on Izmail
+2023-09-30,RO,RU,drone,entry,Defence ministry detected a drone in its airspace during an attack on Ukraine
+2023-12-14,RO,RU,drone,entry,Drone violated airspace and crashed; German and Romanian jets scrambled
+2023-12-29,PL,RU,missile,entry,Russian missile spent under three minutes in Polish airspace
+2024-03-24,PL,RU,missile,entry,Russian cruise missile spent 39 seconds in Polish airspace near Oserdów
+2024-04-17,RO,?,drone,entry,Three drones brought down by jamming near Mihail Kogălniceanu air base; another seen the next day
+2024-06-14,SE,RU,aircraft,entry,Russian Su-24 violated airspace east of southern Gotland
+2024-07-24,RO,RU,drone,entry,Three Geran-2 drones crashed in Tulcea County
+2024-09-07,LV,RU,drone,entry,Drone crashed in Rēzekne Municipality after flying through Belarus
+2024-09-08,RO,RU,drone,entry,Drone violated airspace near Periprava
+2024-09-27,RO,RU,drone,entry,Drone briefly entered airspace during an attack on Ukraine
+2024-10-17,RO,?,drone,entry,Small unidentified target flew 14 km inland from Eforie Nord; jets found nothing
+2024-10-19,RO,?,drone,entry,Small unidentified target on radar east of Sfântu Gheorghe; jets found nothing
+2025-01-17,RO,RU,drone,entry,Several drones entered airspace near Plauru
+2025-02-11,PL,RU,aircraft,entry,Russian Su-24 spent about 72 seconds in Polish airspace over Gdańsk Bay
+2025-04-25,PL,RU,aircraft,entry,Russian Baltic Fleet helicopter entered airspace over Polish territorial waters
+2025-07-10,LT,BY,drone,entry,Drone from Belarus crashed shortly after crossing the border
+2025-07-21,RO,UA,aircraft,entry,Four Ukrainian aircraft briefly entered airspace by mistake during a Russian attack
+2025-07-28,LT,BY,drone,entry,Drone carrying explosives overflew Vilnius and came down at the Gaižiūnai training area
+2025-08-20,PL,RU,drone,entry,Geran-2 drone crashed and exploded at Osiny; radar had not detected it
+2025-08-25,EE LV,UA,drone,entry,Off-course Ukrainian drone crossed Latvia and exploded in a field in Tartu County
+2025-09-04,PL,RU,drone,entry,Two Russian drones entered and were followed until they left
+2025-09-08,PL,?,drone,entry,Unarmed drone with Cyrillic markings crashed at Polatycze near Belarus
+2025-09-09,PL,RU,drone,entry,At least 21 drones entered overnight and up to four were shot down; Article 4 invoked
+2025-09-13,RO,RU,drone,entry,F-16s followed a drone in Tulcea County for about 50 minutes
+2025-09-19,EE,RU,aircraft,entry,Three MiG-31s spent 12 minutes in airspace near Vaindloo; Article 4 invoked
+2025-09-19,PL,RU,aircraft,unconfirmed,Two Russian jets entered the safety zone of a Polish drilling platform in the Baltic Sea
+2025-09-22,DK NO,?,drone,sighting,Drones reported near Copenhagen and other airports in Denmark and Norway over several days
+2025-10-06,LT,BY,balloon,entry,At least 14 smuggling balloons from Belarus shut Vilnius airport
+2025-10-17,EE,?,drone,sighting,Two drones flew over Camp Reedo; one was shot down
+2025-10-23,LT,RU,aircraft,entry,Su-30 and Il-78 briefly entered airspace from Kaliningrad
+2025-11-02,BE NL,?,drone,sighting,Drones reported over Kleine Brogel air base and flying towards the Netherlands
+2025-11-11,RO,RU,drone,entry,Drone crashed on Romanian soil during an attack on Izmail
+2025-11-19,MD RO,RU,drone,entry,Drone crossed Romania and Moldova before its signal was lost
+2025-11-22,NL,?,drone,sighting,Drones reported over Volkel air base; Eindhoven airport closed for hours
+2025-11-25,MD,RU,drone,entry,Six drones violated airspace; one crashed on a roof in Cuhureștii de Jos
+2025-11-25,RO,RU,drone,entry,Two drones entered; one flew for hours and crashed in Vaslui County
+2025-11-29,LT,BY,balloon,entry,Balloons from Belarus closed Vilnius airport for 11 hours
+2025-12-01,DE,RU,drone,sighting,Three suspected Russian drones reported over the Annaburg air force site
+2025-12-03,LT,BY,balloon,entry,Suspected balloons from Belarus closed Vilnius airport for a time
+2025-12-04,FR,?,drone,sighting,Five unidentified drones reported over the Île Longue submarine base
+2025-12-15,TR,RU,drone,entry,F-16 shot down an out-of-control drone from the Black Sea; two more crashed on 19 and 20 December
+2025-12-25,PL,BY,balloon,entry,Dozens of objects entered from Belarus; four were identified as smuggling balloons
+2026-02-25,RO,RU,drone,entry,Drone flew about 20 minutes between Sfântu Gheorghe and Sulina
+2026-02-26,SE,RU,drone,entry,Swedish Navy jammed a drone launched from a Russian ship in the Øresund
+2026-02-26,RO,RU,drone,entry,Drone briefly entered near Chilia Veche; another was brought down the next day
+2026-03-13,RO,RU,drone,entry,Low-flying drone filmed over Pardina; F-16s and Eurofighters scrambled
+2026-03-17,MD,RU,drone,entry,Geran-2 fell at Tudora near the border
+2026-03-18,EE,RU,aircraft,entry,Su-30 entered airspace near Vaindloo without a flight plan
+2026-03-21,PL,BY,balloon,entry,Five balloons found in Podlaskie on the Belarusian border
+2026-03-23,LT,UA,drone,entry,Drone crashed and exploded on frozen Lake Lavysas
+2026-03-25,EE LV,UA,drone,entry,One drone hit the chimney of the Auvere power plant; another crashed in Latvia
+2026-03-26,RO,RU,drone,entry,Drone crashed and detonated at Parcheș
+2026-03-29,FI,UA,drone,entry,Several Ukrainian drones entered airspace; at least two crashed near Kouvola
+2026-04-16,RO,RU,drone,entry,Radar tracked a drone near Chilia Veche
+2026-04-25,RO,RU,drone,entry,Several drones entered; one hit a house in Galați
+2026-05-03,RO,?,drone,entry,Drone without explosives found at Șerbăuți about 20 km from the border
+2026-05-03,FI,?,drone,entry,Two drones briefly entered from Russia near Virolahti and Hamina
+2026-05-07,LV,UA,drone,entry,Drones entered from Russia; one set oil tanks on fire in Rēzekne
+2026-05-08,PL,RU,drone,entry,Russian reconnaissance drone fell at Oseka after flying undetected from Kaliningrad
+2026-05-16,TR,UA,drone,entry,Drone crashed in the city of Samsun and damaged two buildings
+2026-05-17,LT,UA,drone,entry,Ukrainian drone crashed near Samanė; another from March was found at Varėna
+2026-05-17,LV,?,drone,entry,Air alert near the Russian border; the drone left again
+2026-05-19,EE,UA,drone,entry,Romanian F-16 shot down a drone; the first NATO shootdown over Estonia
+2026-05-20,LT,?,drone,entry,Highest air alert; NATO jets did not manage to shoot the drone down
+2026-05-21,LV LT,?,drone,entry,Drone alerts in parts of both countries; NATO aircraft took off
+2026-05-23,LV,?,drone,entry,Drone fell into Lake Drīdzis and exploded
+2026-05-23,LT,BY,drone,entry,Border guards brought down a homemade smuggling drone from Belarus
+2026-05-27,FI,RU,aircraft,entry,Russian aircraft violated airspace off Porkkala
+2026-05-28,RO,?,drone,entry,Drone without explosives found at Băsești
+2026-05-29,RO,RU,drone,entry,Geran-2 hit an apartment block in Galați and injured two people
+2026-06-08,MD,?,drone,entry,Drone with Ukrainian markings crashed and exploded at Lopatna
+2026-06-08,LV,UA,drone,entry,French Rafale shot down a Ukrainian decoy drone at Berzgale
+2026-07-12,MD,RU,drone,entry,Geran-2 crashed and exploded at Copanca
+2026-07-24,RO,RU,drone,entry,Romanian F-16 shot down a Shahed-type drone
+2026-07-25,RO,RU,drone,entry,F-16 shot down a drone near Sfântu Gheorghe
+2026-07-26,RO,RU,drone,entry,Third drone in three days shot down north-east of Sulina
+2026-07-27,RO,RU,drone,entry,Drone briefly entered and returned to Ukraine
+2026-07-30,PL,RU,missile,entry,Russian Kh-101 cruise missile detonated in a field at Tarnawa-Kolonia
+2026-08-02,RO,RU,drone,entry,Drone shot down by Ukraine over the Danube; debris fell near Periprava
+2026-08-03,TR,?,drone,entry,Drone crashed at Örhenli after losing contact with its operator
+2026-08-04,DE,RU,drone,sighting,Quadcopter with explosives found at Leipzig airport
+2026-08-07,DE,RU,drone,sighting,Two drones reported over the Mechernich military base
+2026-08-08,BG RO,UA,drone,entry,Drone from Romania exploded just inside Bulgaria at Kardam
+2026-08-09,MD,RU,drone,entry,Drone exploded at Crocmaz and started a fire
+2026-08-10,MD,RU,drone,entry,Geran-3 spent a minute in airspace near Priozerna
+2026-08-11,DE,?,drone,sighting,Drone delayed flights at Hanover airport
+2026-08-13,RO,RU,drone,entry,Three drones violated airspace within twelve hours
+2026-08-14,LV,UA,drone,entry,Italian Eurofighter shot down a drone near Rugāji
+2026-08-14,RO,RU,drone,entry,Drone exploded in a field at Luncavița; another wreck found at Plauru
+2026-08-16,MD RO,RU,drone,entry,Geran-2 crossed Moldova and was shot down over Romania by a Spanish F-18
+2026-08-17,MD,RU,missile,entry,Banderol cruise missile crashed at Talmaza
+2026-08-17,TR,?,drone,entry,Stray drone exploded in a police station yard in Trabzon
+2026-08-20,RO,RU,drone,entry,Drone crashed in a field at Grindu
+2026-08-20,MD,RU,drone,entry,Geran-2 flew over Moldova near Giurgiulești; a wreck was found
+2026-08-24,MD RO,RU,drone,entry,Unarmed drone crossed Moldova and crashed at Ciușlea
+2026-08-27,MD,RU,drone,entry,Up to five drones entered; one crashed near Chișinău
+2026-09-01,RO,?,drone,entry,Damaged drone with explosives found at Viișoara
+2026-09-02,FI,RU,drone,entry,Stray Geoscan 701 surveillance drone found near Porvoo
+2026-09-08,MD RO,RU,drone,entry,Geran-4 flew 120 km into Romania and closed Iași airport
+2026-09-12,MD RO,RU,drone,entry,Drone crossed Moldova and crashed in a cornfield in Suceava County
+2026-09-15,LT,RU,drone,entry,Italian Typhoon shot down a Gerbera-2 drone from Belarus at Pratkūnai
+2026-09-23,PL,RU,aircraft,entry,Russian Mi-8 helicopter spent 42 seconds in airspace north of Braniewo
+2026-09-24,MD,RU,drone,entry,At least four drones entered; explosions reported and northern airspace closed
+2026-09-24,RO,RU,drone,entry,Drone crashed at Solca after four minutes in airspace
+2026-09-30,MD,?,drone,entry,Drone crashed and exploded at Hîrbovăț
+2026-10-03,RO,RU,drone,entry,Drone exploded at Plauru; radar had not detected it
+2026-10-03,MD,RU,drone,entry,Six overflights and five explosions around Crocmaz
+2026-10-05,MD,RU,other,entry,Projectile hit the Palanca border checkpoint and injured a guard
+2026-10-14,RO,RU,drone,entry,Drone briefly entered near Sulina
+2026-10-16,MD,RU,drone,entry,Five drones crashed within 24 hours; one person injured
+2026-10-17,RO,RU,drone,entry,F-16s shot down two jet-powered Geran drones over territorial waters
+2026-10-18,LT,UA,drone,entry,Drone came in from Poland and exploded at Juodžionys
+2026-10-18,PL,UA,drone,unconfirmed,The drone that exploded in Lithuania came from Poland; Polish radars picked up nothing
+2026-10-31,MD RO,RU,drone,entry,Two Gerbera drones entered; one disappeared from radar
+2026-11-10,PL LT LV EE,?,drone,entry,Drones crossed several countries overnight; one passed briefly through Polish airspace
+2026-11-13,RO,RU,drone,entry,Drones damaged four merchant ships in Romanian waters over two days
+2026-11-17,MD RO,RU,drone,entry,At least six Geran-2 drones crashed in Moldova; a seventh flew towards Romania
+2026-11-20,PL,RU,missile,entry,Three Kh-101 cruise missiles came down in south-eastern Poland
+2026-11-21,FI,RU,aircraft,unconfirmed,Suspected Russian helicopter in airspace off Loviisa during a rescue operation
+2026-11-21,MD,RU,drone,entry,Drone entered airspace near Purcari
+2026-11-23,PL,RU,drone,entry,Jet-powered Geran-5 flew east of Lublin for at least ten minutes
+2026-11-23,MD,RU,drone,entry,Strategic drone entered airspace and headed for Ukraine
+2026-11-29,TR,UA,drone,entry,Ukrainian FP-1 drone crashed on the coast of Rize Province
+2026-12-09,MD,?,drone,entry,Two drones entered; one exploded near Târnova
+2026-12-15,RO,BY,balloon,entry,Two balloons entered; one was shot down by an F-16
+2026-12-18,RO,RU,drone,entry,Drones hit ships off the Sulina Canal; one was shot down
+2026-12-23,FI,RU,missile,entry,F/A-18s shot down a Kh-101 cruise missile at Pihtipudas
+2026-12-23,MD,RU,drone,entry,Remains of a Geran-5 and its warhead found at Vanțina and Țepilova
+2026-12-25,FI,RU,aircraft,unconfirmed,Suspected Russian military aircraft in airspace off Porvoo
+2026-12-26,PL,RU,drone,entry,Drone crashed about 12 km south of Hrubieszów

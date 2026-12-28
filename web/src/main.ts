@@ -6,6 +6,7 @@ import { impact, LEVELS } from "../../shared/impact.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
 import { createPlayer, type Event as Playable, pickRound } from "./play.ts";
+import { drawStats, drawTeaser } from "./stats.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
 import { type Preset, PRESETS, THEMES } from "./themes.ts";
 
@@ -100,13 +101,15 @@ function save() {
 
 // ---------- panels ----------
 function go(tab: string) {
-  document.body.dataset.tab = tab === "sources" ? "map" : tab;
+  document.body.dataset.tab = tab === "sources" || tab === "stats" ? "map" : tab;
   $("sources").hidden = tab !== "sources";
+  $("stats").hidden = tab !== "stats";
   for (const b of $("tabs").querySelectorAll("button")) {
     if (b.dataset.go === (tab === "item" ? "map" : tab)) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
   if (tab === "sources") drawSources();
+  if (tab === "stats") drawStats();
 }
 $("tabs").addEventListener("click", (e) => {
   const to = (e.target as HTMLElement).dataset.go;
@@ -116,11 +119,13 @@ $("tabs").addEventListener("click", (e) => {
   }
 });
 $("sources-close").addEventListener("click", () => go("map"));
+$("stats-close").addEventListener("click", () => go("map"));
+drawTeaser(() => go("stats"));
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (player.on) player.stop();
   else if (!$("bases").hidden) openBases(false);
-  else if (!$("sources").hidden) go("map");
+  else if (!$("sources").hidden || !$("stats").hidden) go("map");
   else closeCard();
 });
 let toastTimer = 0;

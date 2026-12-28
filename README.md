@@ -26,6 +26,20 @@ high-impact events of the past hour, or of the past 6, 24 or 72 hours when it wa
 
 An item is as fresh as its source. Most repositories update daily or hourly; each item shows its own time.
 
+## Statistics
+
+The Statistics page counts events per 30 days, 6 months and 12 months, by country and type. `scripts/build-history.ts`
+writes its records.
+
+- **Airspace incursions** are in `collector/history/airspace-violations.csv`, compiled by hand from Wikipedia. Add new
+  ones there, and set `checked` in `scripts/build-history.ts` to the day of the check. `status` is `entry` (counted),
+  `unconfirmed` (listed, not counted) or `sighting` (kept in the file, not shown). Until then, newer reports from
+  DroneLedger show as "Reported, not counted".
+- **Drone sightings, ship attacks and cyber attacks** are read from their sources on every refresh. Each set has an `even`
+  date: before it the source covered fewer events, so the page makes no comparison.
+- **All high-impact events** is the site's own record. Most sources forget events after days or weeks, so every refresh
+  adds to `log.json`. It lives in the workflow's cache, with the published copy as backup.
+
 ## Run it
 
 ```bash

@@ -31,13 +31,19 @@ export const PRESETS: Preset[] = [
     id: "baltic",
     name: "Baltic picture",
     box: [5, 53.8, 30, 65],
-    layers: ["gps-jamming", "drone-incidents", "ship-positions", "shadow-fleet", "navigation-warnings", "navarea-military-warnings"],
+    layers: [
+      "gps-jamming", "drone-incidents", "drone-incidents-earlier", "ship-positions", "danish-waters-ships", "shadow-fleet",
+      "navigation-warnings", "navarea-military-warnings", "subsea-pipelines", "subsea-cables", "offshore-wind-farms",
+    ],
   },
   {
     id: "drones",
     name: "Drones and airspace",
     box: [-10, 36, 45, 68],
-    layers: ["drone-incidents", "gps-jamming", "airspace-warnings", "airspace-notices", "russia-airport-closures", "military-flights", "major-airports"],
+    layers: [
+      "drone-incidents", "drone-incidents-earlier", "gps-jamming", "airspace-warnings", "airspace-notices",
+      "russia-airport-closures", "military-flights", "nordic-aircraft", "major-airports",
+    ],
   },
   {
     id: "sea",
@@ -45,7 +51,8 @@ export const PRESETS: Preset[] = [
     box: [-12, 28, 60, 68],
     layers: [
       "ship-positions", "shadow-fleet", "merchant-ship-attacks", "navarea-military-warnings", "submarine-cable-faults",
-      "power-outages", "internet-disruptions", "nuclear-power-plants",
+      "power-outages", "internet-disruptions", "nuclear-power-plants", "danish-waters-ships", "subsea-pipelines",
+      "subsea-cables", "offshore-wind-farms",
     ],
   },
   {

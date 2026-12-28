@@ -69,7 +69,7 @@ export interface SourceDef {
   /** kebab-case, unique, also the file name in data/ */
   id: string;
   name: string;
-  /** owner/repo on GitHub */
+  /** owner/repo on GitHub, or for a source read from its publisher the address (https) of the page about the data */
   repo: string;
   category: Category;
   /** Group in the layer panel, see themes.ts. */

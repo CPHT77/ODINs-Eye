@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Gazetteer } from "../collector/lib/gazetteer.ts";
 import { GROUPS } from "../collector/lib/groups.ts";
+import { lastLines, ship } from "../collector/sources/danish-waters-ships.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { FEEDS } from "../web/src/live.ts";
 import { PRESETS } from "../web/src/themes.ts";
@@ -18,6 +19,23 @@ describe("places", () => {
     expect(gaz.city("San Diego", "US", "FL")).toBeUndefined();
     expect(gaz.usCountyByName("Orange", "CA")?.lon).toBeLessThan(-117);
     expect(gaz.usCountyByName("Orange County", "FL")?.lon).toBeGreaterThan(-82);
+  });
+});
+
+describe("Danish ship files", () => {
+  const line = (time: string, mmsi: string, lat: string, name: string, kind: string) =>
+    `${time},Class A,${mmsi},${lat},11.5,Moored,0.0,1.2,170.0,241,Unknown,X,${name},${kind},,20,120,GPS,,"AARHUS, DK",,AIS,,,,`;
+  it("keeps the last position of each ship, also across pieces", async () => {
+    const text = ["# Timestamp,Type", line("25/12/2026 00:00:00", "1", "55.1", "A", "Cargo"), line("25/12/2026 01:00:00", "2", "55.2", "B", "Pleasure"),
+      line("25/12/2026 02:00:00", "1", "55.3", "A", "Cargo"), line("25/12/2026 03:00:00", "1", "91.000000", "A", "Cargo")].join("\n");
+    async function* cut() { for (let i = 0; i < text.length; i += 37) yield Buffer.from(text.slice(i, i + 37)); }
+    const last = await lastLines(cut());
+    expect([...last.keys()].sort()).toEqual(["1", "2"]);
+    const a = ship(last.get("1")!)!;
+    expect(a.geometry.coordinates).toEqual([11.5, 55.3]);
+    expect(a.properties).toMatchObject({ title: "A", time: "2026-12-25T02:00:00Z", extra: { destination_broadcast: "AARHUS, DK", length_m: 120 } });
+    // Private craft stay out.
+    expect(ship(last.get("2")!)).toBeUndefined();
   });
 });
 

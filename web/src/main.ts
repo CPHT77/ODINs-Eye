@@ -31,6 +31,8 @@ const ago = (ms: number) => {
   if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
   return `${Math.round(m / 1440)} days ago`;
 };
+/** A repository on GitHub, or the publisher's own page. */
+const repoLink = (r: string) => (r.startsWith("https:") ? link(r, new URL(r).hostname.replace("www.", "")) : link(`https://github.com/${r}`, r));
 const terms = (s?: string) => (!s || s === "unspecified" ? undefined : s.replace("repo unspecified", "repository states no licence"));
 interface Brief { name: string; of: string; total: number; unit: string; items: { l: string; i: number; title: string; note?: string; t?: number }[] }
 let brief: Brief[] = [];
@@ -371,7 +373,7 @@ async function show(list: Hit[], k: number, fly = false) {
       ].filter(([, v]) => v !== undefined && v !== null && v !== "").flatMap(([key, v]) => [h("dt", {}, String(key).replaceAll("_", " ")), h("dd", {}, String(v))])),
     img && pic,
     url && h("p", {}, link(url, "Open the original")),
-    h("p", { class: "prov" }, "Source: ", feed ? link(feed.site, feed.credit) : link(`https://github.com/${src.repo}`, src.repo),
+    h("p", { class: "prov" }, "Source: ", feed ? link(feed.site, feed.credit) : repoLink(src.repo),
       feed ? "." : `. Terms: ${terms(src.license) ?? "not stated"}. `, src.upstreamAt ? `Source changed ${ago(Date.parse(src.upstreamAt))}.` : ""),
   ));
   // A camera's picture comes from its operator, so only on request.
@@ -441,7 +443,7 @@ function drawSources() {
   $("sources-list").replaceChildren(
     ...list.map(({ s, l }) => h("div", { class: "src" },
       h("div", {}, h("strong", {}, s.name), h("small", {}, `In ${l.name}`)),
-      h("div", {}, link(`https://github.com/${s.repo}`, s.repo), h("small", {}, terms(s.license) ?? "Terms not stated")),
+      h("div", {}, repoLink(s.repo), h("small", {}, terms(s.license) ?? "Terms not stated")),
       h("span", { class: "n" }, num(s.count)),
       h("div", { class: `st-${s.status}` }, STATUS[s.status], h("small", {}, s.updatedAt ? `Read ${ago(Date.parse(s.updatedAt))}` : ""))),
     ),

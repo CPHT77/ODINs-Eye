@@ -9,6 +9,9 @@
   Carbon Mapper), and some is share-alike (ODbL). The original project's
   [licence page](https://github.com/JohnnyTheTank/githubs-eye-view/blob/main/docs/topics/licences-and-attribution.md)
   has the credits publishers ask for. Clear the rights before any commercial use.
+- **Read from the publisher:** ships in Danish waters contain data from the Danish Maritime Authority; pipelines, cables
+  and wind farms were downloaded from the [EMODnet Portal](https://emodnet.ec.europa.eu/en/human-activities), data by
+  Cogea Srl and CETMAR, CC BY 4.0; aircraft over the Nordics from [adsb.lol](https://www.adsb.lol), ODbL 1.0.
 - **Satellite imagery:** [NASA Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) through NASA GIBS
   (public domain); [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus
   Sentinel data 2016 & 2017, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Later years of that mosaic are

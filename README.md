@@ -1,11 +1,13 @@
 # ODIN's EYE
 
-A live map and dashboard for open-source intelligence: 666 sources in 353 layers, from GPS jamming and
+A live map and dashboard for open-source intelligence: more than 670 sources in about 360 layers, from GPS jamming and
 sanctioned tankers to earthquakes, outages and bear sightings. It is a website that also installs as an app.
 
 ## How it works
 
-1. `collector/` reads every source from its public GitHub repository (about two minutes for all of them).
+1. `collector/` reads every source, most from public GitHub repositories (about two minutes for all of them). A few
+   come straight from their publisher: ships from the Danish Maritime Authority, pipelines, cables and wind farms from
+   EMODnet, aircraft from adsb.lol.
    A source that fails keeps its last good data.
 2. `scripts/build-data.ts` packs the result into small files, one set per layer.
 3. `web/` is the site: a MapLibre globe, the layer list, the dashboard and the source register.

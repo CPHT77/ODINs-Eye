@@ -256,7 +256,7 @@ async function main() {
 
   const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
   if (token && todo.length > 0) {
-    const asked = todo.map((s) => ({ id: s.id, repo: s.repo, reads: reads.get(s.id)! }));
+    const asked = todo.filter((s) => !s.repo.startsWith("https:")).map((s) => ({ id: s.id, repo: s.repo, reads: reads.get(s.id)! }));
     try {
       const dates = await upstreamDates(asked, githubGraphQL(token, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)));
       for (const [id, date] of dates) results.set(id, { ...results.get(id)!, upstreamAt: date });

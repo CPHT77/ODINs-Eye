@@ -17,19 +17,49 @@ export const THEMES: Record<Theme, { name: string; color: string }> = {
   culture: { name: "City life and oddities", color: "#d8d48a" },
 };
 
-/** Ready-made views. Ids that are not in the catalogue are skipped. */
-export const PRESETS: { id: string; name: string; layers?: string[]; themes?: Theme[] }[] = [
+/** Ready-made views; the first one opens the site. Ids that are not in the catalogue are skipped. */
+export interface Preset {
+  id: string;
+  name: string;
+  layers?: string[];
+  themes?: Theme[];
+  /** Where the map goes: west, south, east, north. Without it the map stays where it is. */
+  box?: [number, number, number, number];
+}
+export const PRESETS: Preset[] = [
   {
-    id: "watch",
-    name: "Watch",
+    id: "baltic",
+    name: "Baltic picture",
+    box: [5, 53.8, 30, 65],
+    layers: ["gps-jamming", "drone-incidents", "ship-positions", "shadow-fleet", "navigation-warnings", "navarea-military-warnings"],
+  },
+  {
+    id: "drones",
+    name: "Drones and airspace",
+    box: [-10, 36, 45, 68],
+    layers: ["drone-incidents", "gps-jamming", "airspace-warnings", "airspace-notices", "russia-airport-closures", "military-flights", "major-airports"],
+  },
+  {
+    id: "sea",
+    name: "Sea and infrastructure",
+    box: [-12, 28, 60, 68],
     layers: [
-      "gps-jamming", "airspace-warnings", "russia-airport-closures", "military-flights", "drone-incidents",
-      "shadow-fleet", "merchant-ship-attacks", "navarea-military-warnings", "submarine-cable-faults",
-      "ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "protests", "influence-operations",
-      "internet-disruptions", "power-outages", "live-usgs", "live-events",
+      "ship-positions", "shadow-fleet", "merchant-ship-attacks", "navarea-military-warnings", "submarine-cable-faults",
+      "power-outages", "internet-disruptions", "nuclear-power-plants",
     ],
   },
-  { id: "airsea", name: "Air and sea", themes: ["flights", "ships"] },
+  {
+    id: "ukraine",
+    name: "Ukraine",
+    box: [22, 44, 41, 53],
+    layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents"],
+  },
+  {
+    id: "space",
+    name: "Space",
+    box: [-60, -30, 90, 75],
+    layers: ["satellites", "space-debris", "rocket-launches", "rocket-debris-zones", "radar-interference", "aurora-forecast"],
+  },
   { id: "disaster", name: "Disasters", themes: ["hazards"] },
   { id: "cyber", name: "Cyber", themes: ["internet"] },
   { id: "all", name: "Everything" },

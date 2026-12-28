@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ODIN's EYE</title>
-<meta name="claude:search" content="A world map and dashboard for open-source intelligence. Switch on layers such as GPS jamming, shadow-fleet ships, earthquakes, outages and conflict events, tap an item for its source, and see what is in view. Dark slate globe with coloured dots, similar to a situation-room map.">
+<meta name="claude:search" content="A world map and dashboard for open-source intelligence. Switch on layers such as GPS jamming, shadow-fleet ships, earthquakes, outages and conflict events, tap an item for its source, and see what is in view. Satellite globe with coloured dots, with street map and dark styles, similar to a situation-room map.">
 <meta name="description" content="Open-source intelligence on one map: airspace, ships, conflict, outages, quakes and hundreds more layers, each linked to its source.">
 <meta name="theme-color" content="#161b1c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,16 +24,20 @@
     <input id="find" type="search" placeholder="Find a place or a layer" aria-label="Find a place or a layer" autocomplete="off" enterkeyhint="search">
     <div id="found" hidden></div>
   </div>
+  <div class="presets" id="presets" role="group" aria-label="Ready-made views"></div>
 </header>
 
 <aside id="layers" class="panel" aria-label="Layers">
-  <div class="presets" id="presets" role="group" aria-label="Ready-made views"></div>
   <p class="summary" id="on-summary"></p>
   <div id="themes"></div>
 </aside>
 
 <aside id="dash" class="panel" aria-label="Dashboard">
   <section id="card" hidden aria-live="polite"></section>
+  <section id="brief" hidden>
+    <h2>Baltic picture</h2>
+    <div id="brief-list"></div>
+  </section>
   <section class="figures" id="figures"></section>
   <section>
     <h2>In view</h2>
@@ -62,6 +66,8 @@
 
 <div id="time" role="group" aria-label="Time window"></div>
 <div id="mapbtns">
+  <button id="base" aria-expanded="false" aria-controls="bases">Style</button>
+  <div id="bases" role="group" aria-label="Map style" hidden></div>
   <button id="zoom-in" aria-label="Zoom in">+</button>
   <button id="zoom-out" aria-label="Zoom out">−</button>
   <button id="proj" aria-label="Switch between globe and flat map">Flat</button>

@@ -4,6 +4,7 @@
  *   m/<id>.json     where a layer's items are (compact, see shared/mapdata.ts) plus `t`, their times in minutes
  *   d/<id>-<n>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
  *   recent.json     the newest items of every layer, for the "Latest" feed
+ *   baltic.json     the short summary on top of the dashboard in the Baltic picture
  *   base.json       coastlines and borders, so the map works offline
  *   places.json     countries and cities, for labels and for search without asking another server
  */
@@ -32,6 +33,11 @@ const manifest: Manifest = read(join(DATA, "manifest.json"));
 const layers = planLayers(manifest, GROUPS);
 const now = Date.now();
 const recent: unknown[] = [];
+/** West, south, east, north of the Baltic picture. */
+const BALTIC = [3, 53.5, 31, 72];
+interface Seen { l: string; i: number; at: [number, number]; t: number; p: Record<string, any> }
+const baltic = new Map<string, Seen[]>();
+const SUMMED = ["gps-jamming", "drone-incidents", "shadow-fleet", "navigation-warnings", "navarea-military-warnings"];
 let total = 0;
 
 for (const layer of layers) {
@@ -57,6 +63,16 @@ for (const layer of layers) {
   });
   for (let n = 0; n * DETAIL_CHUNK < details.length; n++)
     write(`d/${layer.id}-${n}.json`, details.slice(n * DETAIL_CHUNK, (n + 1) * DETAIL_CHUNK));
+
+  if (SUMMED.includes(layer.id))
+    baltic.set(
+      layer.id,
+      features.flatMap((f, i): Seen[] => {
+        const at = spotOf(map, i);
+        const inside = at && at[0] >= BALTIC[0] && at[0] <= BALTIC[2] && at[1] >= BALTIC[1] && at[1] <= BALTIC[3];
+        return inside ? [{ l: layer.id, i, at, t: times[i], p: { ...f.properties, src: layer.sources[f.properties?._s ?? 0].id } }] : [];
+      }),
+    );
 
   const floor = (now - RECENT_DAYS * 86_400_000) / 60_000;
   const newest = times
@@ -98,3 +114,38 @@ write("places.json", {
     .map(([name, ascii, cc, , lat, lon, pop]) => [name, lon, lat, Math.round(pop / 1000), cc, ...(ascii !== name ? [ascii] : [])]),
 });
 console.log(`${layers.length} layers from ${manifest.sources.length} sources, ${total} items, ${recent.length} recent`);
+
+// The Baltic summary. Jamming comes as grid cells, so it is named after the nearest city.
+const near = ([lon, lat]: [number, number]) => {
+  let best = "";
+  let d = Infinity;
+  for (const c of cities) {
+    if (c[6] < 60_000) continue;
+    const k = ((c[5] - lon) * Math.cos((lat * Math.PI) / 180)) ** 2 + (c[4] - lat) ** 2;
+    if (k < d) [d, best] = [k, c[0]];
+  }
+  return best;
+};
+const line = (s: Seen, title: string, note?: string) => ({ l: s.l, i: s.i, title, note, t: s.t || undefined });
+const cells = (baltic.get("gps-jamming") ?? []).sort((a, b) => (b.p.value ?? 0) - (a.p.value ?? 0));
+const worst: ReturnType<typeof line>[] = [];
+const named = new Set<string>();
+for (const c of cells) {
+  const place = near(c.at);
+  if (named.has(place)) continue;
+  named.add(place);
+  worst.push(line(c, `Near ${place}`, `${Math.round(c.p.value)}% of aircraft affected`));
+  if (worst.length === 3) break;
+}
+const drones = (baltic.get("drone-incidents") ?? []).sort((a, b) => b.t - a.t);
+// Radar detections of ships without AIS are in the same layer, but nothing says those are sanctioned.
+const tankers = (baltic.get("shadow-fleet") ?? []).filter((s) => s.p.src !== "dark-vessel-detections").sort((a, b) => b.t - a.t);
+const ships = [...new Map(tankers.reverse().map((s) => [s.p.title, s])).values()].reverse();
+const military = baltic.get("navarea-military-warnings") ?? [];
+const warnings = [...military, ...(baltic.get("navigation-warnings") ?? []).sort((a, b) => b.t - a.t)];
+write("baltic.json", [
+  { name: "GPS jamming", of: "gps-jamming", total: cells.filter((c) => c.p.extra?.level === "high").length, unit: "map squares with heavy jamming", items: worst },
+  { name: "Drone incidents", of: "drone-incidents", total: drones.length, unit: "places with reports in 90 days", items: drones.slice(0, 3).map((s) => line(s, s.p.extra?.latest ?? s.p.title, s.p.title)) },
+  { name: "Sanctioned tankers", of: "shadow-fleet", total: ships.length, unit: "heard or seen in the past 7 days", items: ships.slice(0, 3).map((s) => line(s, s.p.title, [s.p.label, s.p.extra?.sanctioned_by && `listed by ${s.p.extra.sanctioned_by}`].filter(Boolean).join(", "))) },
+  { name: "Sea warnings in force", of: "navigation-warnings", total: warnings.length, unit: military.length ? `of which ${military.length} military` : "none military", items: warnings.slice(0, 3).map((s) => line(s, s.p.title)) },
+]);

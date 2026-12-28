@@ -3,9 +3,9 @@ import "@fontsource-variable/schibsted-grotesk/wght.css";
 import "./style.css";
 import type { Theme } from "../../collector/lib/themes.ts";
 import { FEEDS, startLive } from "./live.ts";
-import { addBase, addThemes, createMap, drawTheme, type Hit, pick, setSince, viewTest } from "./map.ts";
+import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setSince, viewTest } from "./map.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue } from "./store.ts";
-import { PRESETS, THEMES } from "./themes.ts";
+import { type Preset, PRESETS, THEMES } from "./themes.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Builds an element. Text always goes in as text: titles and links come from hundreds of strangers' files. */
@@ -32,9 +32,11 @@ const ago = (ms: number) => {
   return `${Math.round(m / 1440)} days ago`;
 };
 const terms = (s?: string) => (!s || s === "unspecified" ? undefined : s.replace("repo unspecified", "repository states no licence"));
+interface Brief { name: string; of: string; total: number; unit: string; items: { l: string; i: number; title: string; note?: string; t?: number }[] }
+let brief: Brief[] = [];
 const framed = window.self !== window.top;
 const phone = matchMedia("(max-width: 760px)");
-const KEY = "odins-eye:v1";
+const KEY = "odins-eye:v2";
 const themeIds = Object.keys(THEMES) as Theme[];
 
 let since = 0;
@@ -43,7 +45,7 @@ let places: Awaited<ReturnType<typeof addBase>> | undefined;
 let recent: { l: string; i: number; t: number; title?: string; label?: string; at: [number, number] }[] = [];
 
 // ---------- where to start: the link, else the last visit, else the Watch view ----------
-interface State { c: [number, number]; z: number; on: string[]; h: number }
+interface State { c: [number, number]; z: number; on: string[]; h: number; m: Base }
 function readState(): Partial<State> {
   const q = new URLSearchParams(location.hash.slice(1));
   if (q.has("on")) {
@@ -51,6 +53,7 @@ function readState(): Partial<State> {
     return {
       on: (q.get("on") ?? "").split(",").filter(Boolean),
       h: Number(q.get("h")) || 0,
+      m: (q.get("m") ?? undefined) as Base | undefined,
       ...([z, lat, lon].every(Number.isFinite) && Math.abs(lat) <= 90 && { z, c: [lon, lat] as [number, number] }),
     };
   }
@@ -61,18 +64,25 @@ function readState(): Partial<State> {
   }
 }
 const first = readState();
+let base: Base = BASES.some((b) => b.id === first.m) ? first.m! : "satellite";
 const map = await createMap({ center: first.c ?? [28, 38], zoom: first.z ?? (phone.matches ? 1.35 : 2.3) });
 if (!phone.matches) map.setPadding({ left: 340, right: 340, top: 0, bottom: 0 });
 addThemes(map);
+function goTo([w, s, e, n]: NonNullable<Preset["box"]>, jump = false) {
+  map.fitBounds([[w, s], [e, n]], { padding: 16, animate: !jump && !matchMedia("(prefers-reduced-motion: reduce)").matches, duration: 1600 });
+}
+if (!first.c) goTo(PRESETS[0].box!, true);
+// The panels start where the header ends, however many rows its buttons take.
+new ResizeObserver(() => document.documentElement.style.setProperty("--head-h", `${$("top").offsetHeight}px`)).observe($("top"));
 
 const linkState = () => {
   const c = map.getCenter();
-  return `#at=${map.getZoom().toFixed(2)}/${c.lat.toFixed(3)}/${c.lng.toFixed(3)}&on=${[...active].join(",")}${hours ? `&h=${hours}` : ""}`;
+  return `#at=${map.getZoom().toFixed(2)}/${c.lat.toFixed(3)}/${c.lng.toFixed(3)}&on=${[...active].join(",")}${hours ? `&h=${hours}` : ""}${base === "satellite" ? "" : `&m=${base}`}`;
 };
 function save() {
   const c = map.getCenter();
   try {
-    localStorage.setItem(KEY, JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), on: [...active], h: hours }));
+    localStorage.setItem(KEY, JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), on: [...active], h: hours, m: base }));
   } catch {}
   if (!framed && active.size <= 60) history.replaceState(null, "", linkState());
   else if (!framed) history.replaceState(null, "", location.pathname + location.search);
@@ -98,7 +108,8 @@ $("tabs").addEventListener("click", (e) => {
 $("sources-close").addEventListener("click", () => go("map"));
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (!$("sources").hidden) go("map");
+  if (!$("bases").hidden) openBases(false);
+  else if (!$("sources").hidden) go("map");
   else closeCard();
 });
 let toastTimer = 0;
@@ -145,12 +156,12 @@ async function only(ids: string[]) {
   await setOn([...active].filter((id) => !want.has(id)), false);
   await setOn(ids.filter((id) => !active.has(id)), true);
 }
-const presetIds = (p: (typeof PRESETS)[number]) =>
+const presetIds = (p: Preset) =>
   layers.filter((l) => (p.layers ? p.layers.includes(l.id) : p.themes ? p.themes.includes(l.theme) : true)).map((l) => l.id);
 
 function drawLayers() {
   $("presets").replaceChildren(
-    ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => only(presetIds(p)) }, p.name)),
+    ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => { closeCard(); go("map"); if (p.box) goTo(p.box); only(presetIds(p)); } }, p.name)),
   );
   const open = new Set([...$("themes").querySelectorAll("details[open]")].map((d) => (d as HTMLElement).dataset.theme));
   $("themes").replaceChildren(
@@ -234,6 +245,7 @@ function dashboard() {
     h("button", { onclick: () => go("sources") }, h("b", {}, `${good} of ${all.length}`), h("span", {}, "sources working")),
     fig(ago(Date.parse(generatedAt)).replace(" ago", ""), "since the last refresh"),
   );
+  drawBrief();
   const rows = [...perTheme].filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   const max = rows[0]?.[1] ?? 1;
   $("inview").replaceChildren(
@@ -243,9 +255,22 @@ function dashboard() {
           bar.style.width = `${(n / max) * 100}%`;
           return h("div", { class: "row" }, h("span", {}, THEMES[t].name), h("span", {}, num(n)), bar);
         })
-      : [h("p", { class: "empty" }, active.size ? "Nothing from these layers here. Zoom out or pick another time window." : "No layers are on. Choose a view such as Watch.")]),
+      : [h("p", { class: "empty" }, active.size ? "Nothing from these layers here. Zoom out or pick another time window." : "No layers are on. Choose a view such as Baltic picture.")]),
   );
   drawLatest(sees);
+}
+/** Four short answers for the Baltic picture, shown while that view is on. */
+function drawBrief() {
+  const ids = presetIds(PRESETS[0]);
+  $("brief").hidden = !brief.length || !ids.every((id) => active.has(id)) || active.size !== ids.length;
+  $("brief-list").replaceChildren(
+    ...brief.map((b) => h("div", { class: "brief" },
+      h("h3", {}, h("span", { class: "dot", color: THEMES[byId.get(b.of)?.theme ?? "ships"].color }), b.name),
+      h("p", {}, h("b", {}, num(b.total)), ` ${b.unit}`),
+      h("ul", {}, ...b.items.map((x) => h("li", {}, h("button", { onclick: () => show([{ l: x.l, i: x.i }], 0, true) },
+        x.title, h("small", {}, [x.note, x.t && ago(x.t * 60_000)].filter(Boolean).join(", ")))))),
+    )),
+  );
 }
 function drawLatest(sees = viewTest(map)) {
   const here = $<HTMLInputElement>("latest-here").checked;
@@ -358,6 +383,7 @@ function flyTo(center: [number, number], zoom: number) {
 }
 map.on("click", (e) => {
   $("found").hidden = true;
+  openBases(false);
   const found = pick(map, e.point, phone.matches ? 14 : 6);
   if (found.length) show(found, 0);
   else closeCard();
@@ -420,6 +446,28 @@ $("sources-status").addEventListener("change", drawSources);
 // ---------- map buttons ----------
 $("zoom-in").addEventListener("click", () => map.zoomIn());
 $("zoom-out").addEventListener("click", () => map.zoomOut());
+function drawBases() {
+  $("bases").replaceChildren(
+    ...BASES.map((b) => h("button", { "aria-pressed": String(b.id === base), onclick: async () => {
+      try {
+        await setBase(map, b.id);
+      } catch {
+        toast("The street map could not be loaded");
+        return;
+      }
+      base = b.id;
+      drawBases();
+      openBases(false);
+      save();
+    } }, h("img", { src: `./styles/${b.id}.jpg`, alt: "", width: 56, height: 56 }), b.name)),
+  );
+}
+function openBases(open: boolean) {
+  $("bases").hidden = !open;
+  $("base").setAttribute("aria-expanded", String(open));
+}
+$("base").addEventListener("click", () => openBases($("bases").hidden === true));
+drawBases();
 $("proj").addEventListener("click", () => {
   const flat = map.getProjection()?.type === "globe";
   map.setProjection({ type: flat ? "mercator" : "globe" });
@@ -438,7 +486,8 @@ $("share").addEventListener("click", async () => {
 
 // ---------- start ----------
 type Cat = { generatedAt: string; layers: Layer[] };
-const readRecent = () => getJson<typeof recent>("recent.json", true).then((r) => { recent = r; }, () => {});
+const readRecent = () =>
+  Promise.all([getJson<typeof recent>("recent.json", true), getJson<Brief[]>("baltic.json", true)]).then(([r, b]) => { recent = r; brief = b; }, () => {});
 go("map");
 const cat = await getJson<Cat>("layers.json", true).catch(() => null);
 if (cat) {
@@ -455,8 +504,8 @@ if (cat) {
   drawLive();
   setHours(WINDOWS.some(([n]) => n === first.h) ? first.h! : 0);
   const wanted = first.on ?? presetIds(PRESETS[0]);
-  addBase(map).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
-  readRecent().then(() => drawLatest());
+  addBase(map, base).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
+  readRecent().then(() => { drawBrief(); drawLatest(); });
   await setOn(wanted, true);
 } else toast("The data could not be loaded. Check the connection and reload.");
 

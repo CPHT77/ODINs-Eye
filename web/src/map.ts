@@ -25,7 +25,7 @@ export async function createMap(start: { center: [number, number]; zoom: number 
       projection: { type: "globe" },
       sources: {},
       layers: [{ id: "sea", type: "background", paint: { "background-color": C.sea } }],
-      sky: { "atmosphere-blend": 0 },
+      sky: { "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.8, 4, 0.6, 6, 0] },
     },
     ...start,
     minZoom: 0.6,
@@ -44,12 +44,46 @@ export async function createMap(start: { center: [number, number]; zoom: number 
   return map;
 }
 
-export async function addBase(map: maplibregl.Map) {
-  const [base, places] = await Promise.all([getJson<any>("base.json"), getJson<any>("places.json")]);
+export type Base = "satellite" | "streets" | "dark";
+export const BASES: { id: Base; name: string }[] = [
+  { id: "satellite", name: "Satellite" },
+  { id: "streets", name: "Street map" },
+  { id: "dark", name: "Dark" },
+];
+const NASA = '<a href="https://www.earthdata.nasa.gov/gibs">NASA Blue Marble</a>';
+const EOX = '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)';
+
+/** What each background consists of. The street map's own layers join when it is first asked for. */
+const parts: Record<Base, string[]> = {
+  satellite: ["blue-marble", "sentinel", "photo-road", "photo-main", "borders", "photo-region", "country", "city", "town"],
+  streets: [],
+  dark: ["osm-water", "osm-river", "osm-road", "osm-main", "osm-building", "borders", "country", "city", "town"],
+};
+let base: Base = "satellite";
+let detailLoaded = false;
+
+export async function addBase(map: maplibregl.Map, start: Base) {
+  const [shapes, places] = await Promise.all([getJson<any>("base.json"), getJson<any>("places.json")]);
   const before = "marks";
-  map.addSource("land", { type: "geojson", data: base.land });
-  map.addSource("borders", { type: "geojson", data: base.borders });
+  map.addSource("land", { type: "geojson", data: shapes.land });
+  map.addSource("borders", { type: "geojson", data: shapes.borders });
+  // Always there: it is what shows while imagery loads, and offline.
   map.addLayer({ id: "land", type: "fill", source: "land", paint: { "fill-color": C.land, "fill-antialias": true } }, before);
+
+  // The whole globe from NASA, then real 10 m imagery from Sentinel-2 as one zooms in.
+  map.addSource("blue-marble", {
+    type: "raster", tileSize: 256, maxzoom: 8, attribution: NASA,
+    tiles: ["https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"],
+  });
+  map.addSource("sentinel", {
+    type: "raster", tileSize: 256, minzoom: 5, maxzoom: 14, attribution: EOX,
+    tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"],
+  });
+  map.addLayer({ id: "blue-marble", type: "raster", source: "blue-marble", maxzoom: 9, paint: { "raster-brightness-max": 0.92, "raster-saturation": -0.08 } }, before);
+  map.addLayer({
+    id: "sentinel", type: "raster", source: "sentinel", minzoom: 5.5,
+    paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5.5, 0, 7, 1], "raster-contrast": 0.12, "raster-saturation": 0.15 },
+  }, before);
 
   // Streets, rivers and towns from OpenFreeMap, once zoomed in and online.
   map.addSource("osm", { type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: OSM });
@@ -58,22 +92,22 @@ export async function addBase(map: maplibregl.Map) {
       { id, type, source: "osm", "source-layer": layer, minzoom, paint, ...(filter && { filter }) } as maplibregl.LayerSpecification,
       before,
     );
+  const small: any = ["in", ["get", "class"], ["literal", ["secondary", "tertiary", "minor", "service"]]];
+  const main: any = ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]];
   osm("osm-water", "water", "fill", 5, { "fill-color": C.sea });
   osm("osm-river", "waterway", "line", 7, { "line-color": C.sea, "line-width": 1.2 });
-  osm("osm-road", "transportation", "line", 10, { "line-color": C.road, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 5] },
-    ["in", ["get", "class"], ["literal", ["secondary", "tertiary", "minor", "service"]]]);
-  osm("osm-main", "transportation", "line", 6, { "line-color": C.big, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 16, 8] },
-    ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]]);
+  osm("osm-road", "transportation", "line", 10, { "line-color": C.road, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 5] }, small);
+  osm("osm-main", "transportation", "line", 6, { "line-color": C.big, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 16, 8] }, main);
   osm("osm-building", "building", "fill", 14, { "fill-color": C.road, "fill-opacity": 0.6 });
+  osm("photo-road", "transportation", "line", 12.5, { "line-color": "#fff", "line-opacity": 0.3, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 17, 5] }, small);
+  osm("photo-main", "transportation", "line", 8, { "line-color": "#ffe9b0", "line-opacity": 0.5, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 16, 5] }, main);
+  osm("photo-region", "boundary", "line", 5, { "line-color": "#fff", "line-opacity": 0.35, "line-width": 0.8, "line-dasharray": [3, 3] }, ["==", ["get", "admin_level"], 4]);
   map.addLayer({ id: "borders", type: "line", source: "borders", paint: { "line-color": C.border, "line-width": 0.8 } }, before);
-  // The bundled coastline is coarse: once detailed water is there, everything else is land.
-  const detailed = () => {
-    if (!map.isSourceLoaded("osm") || map.getZoom() < 6) return;
-    map.setPaintProperty("sea", "background-color", ["step", ["zoom"], C.sea, 7, C.land]);
-    map.off("idle", detailed);
-  };
   map.on("sourcedata", (e) => {
-    if (e.sourceId === "osm" && (e as any).tile) map.on("idle", detailed);
+    if (!detailLoaded && e.sourceId === "osm" && (e as any).tile) {
+      detailLoaded = true;
+      ground(map);
+    }
   });
 
   const point = (name: string, lon: number, lat: number, n = 0) => ({
@@ -81,20 +115,72 @@ export async function addBase(map: maplibregl.Map) {
   });
   map.addSource("countries", { type: "geojson", data: { ...empty, features: places.countries.map((c: any) => point(c[0], c[1], c[2], c[3])) } });
   map.addSource("cities", { type: "geojson", data: { ...empty, features: places.cities.map((c: any) => point(c[0], c[1], c[2], c[3])) } });
-  const label = { "text-color": C.ink, "text-halo-color": C.halo, "text-halo-width": 1.4 };
+  const kind = (...k: string[]): any => ["in", ["get", "class"], ["literal", k]];
+  map.addLayer({
+    id: "town", type: "symbol", source: "osm", "source-layer": "place", minzoom: 9,
+    filter: ["step", ["zoom"], kind("town"), 11, kind("town", "village", "suburb"), 13, kind("town", "village", "suburb", "neighbourhood", "hamlet")],
+    layout: { "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]], "text-font": FONT, "text-size": 13, "text-max-width": 8 },
+  });
   map.addLayer({
     id: "city", type: "symbol", source: "cities", minzoom: 3.6,
     filter: [">=", ["get", "n"], ["step", ["zoom"], 5000, 4.5, 1500, 5.5, 500, 7, 75]],
-    layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 13, "symbol-sort-key": ["-", 0, ["get", "n"]] },
-    paint: label,
+    layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 4, 13, 10, 17], "symbol-sort-key": ["-", 0, ["get", "n"]] },
   });
   map.addLayer({
     id: "country", type: "symbol", source: "countries", minzoom: 1.8, maxzoom: 7,
     filter: [">=", ["get", "n"], ["step", ["zoom"], 8000, 3, 1500, 4, 0]],
-    layout: { "symbol-sort-key": ["-", 0, ["get", "n"]], "text-field": ["get", "name"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 2, 12, 5, 16], "text-max-width": 7 },
-    paint: { ...label, "text-color": "#8f9a96" },
+    layout: { "symbol-sort-key": ["-", 0, ["get", "n"]], "text-field": ["get", "name"], "text-font": FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 2, 13, 5, 17], "text-max-width": 7 },
   }, "city");
+  await setBase(map, start);
   return places as { countries: [string, number, number, number][]; cities: [string, number, number, number, string, string?][] };
+}
+
+/** The colour behind everything. The bundled coastline is coarse: once detailed water is drawn, the rest is land. */
+function ground(map: maplibregl.Map) {
+  const color: any = base === "satellite" ? "#0a1c38" : base === "streets" ? "#f8f4f0" : detailLoaded ? ["step", ["zoom"], C.sea, 7, C.land] : C.sea;
+  map.setPaintProperty("sea", "background-color", color);
+}
+
+/** OpenFreeMap's street style, set in our own font so that it needs no letters from another server. */
+let streets: Promise<void> | undefined;
+async function addStreets(map: maplibregl.Map) {
+  const res = await fetch("https://tiles.openfreemap.org/styles/liberty");
+  if (!res.ok) throw new Error(`street map: HTTP ${res.status}`);
+  const style: maplibregl.StyleSpecification = await res.json();
+  if (typeof style.sprite === "string") map.addSprite("default", style.sprite);
+  for (const [id, source] of Object.entries(style.sources)) if (id !== "openmaptiles") map.addSource(`streets-${id}`, source);
+  for (const l of style.layers) {
+    if (l.type === "fill-extrusion") continue;
+    const layer: any = { ...l, id: `streets-${l.id}`, layout: { ...(l as any).layout, visibility: "none" } };
+    if ("source" in l) layer.source = l.source === "openmaptiles" ? "osm" : `streets-${l.source}`;
+    if (layer.layout["text-field"]) layer.layout["text-font"] = FONT;
+    map.addLayer(layer, "marks");
+    parts.streets.push(layer.id);
+  }
+}
+
+export async function setBase(map: maplibregl.Map, to: Base) {
+  if (to === "streets") {
+    streets ??= addStreets(map);
+    try {
+      await streets;
+    } catch (e) {
+      streets = undefined;
+      throw e;
+    }
+  }
+  base = to;
+  const on = new Set(parts[to]);
+  for (const id of new Set(Object.values(parts).flat())) map.setLayoutProperty(id, "visibility", on.has(id) ? "visible" : "none");
+  map.setLayoutProperty("land", "visibility", to === "streets" ? "none" : "visible");
+  ground(map);
+  const photo = to === "satellite";
+  map.setPaintProperty("borders", "line-color", photo ? "rgba(255,255,255,.55)" : C.border);
+  for (const id of ["country", "city", "town"]) {
+    map.setPaintProperty(id, "text-color", photo ? "#fff" : id === "country" ? "#8f9a96" : C.ink);
+    map.setPaintProperty(id, "text-halo-color", photo ? "rgba(6,12,20,.85)" : C.halo);
+    map.setPaintProperty(id, "text-halo-width", 1.5);
+  }
 }
 
 /** Three map layers per theme rather than per source, so that hundreds of sources can be on at once. */
@@ -107,17 +193,17 @@ export function addThemes(map: maplibregl.Map) {
     map.addSource(t, { type: "geojson", data: empty });
     const is = (g: string): any => ["==", ["geometry-type"], g];
     map.addLayer({ id: `${t}-fill`, type: "fill", source: t, filter: is("Polygon"), paint: { "fill-color": color, "fill-opacity": ["+", 0.06, ["*", 0.3, ["get", "v"]]] as any } });
-    map.addLayer({ id: `${t}-line`, type: "line", source: t, filter: is("LineString"), paint: { "line-color": color, "line-opacity": 0.55, "line-width": 1.2 } });
+    map.addLayer({ id: `${t}-line`, type: "line", source: t, filter: is("LineString"), paint: { "line-color": color, "line-opacity": 0.75, "line-width": 1.3 } });
   }
   for (const t of [...themes].reverse()) {
     map.addLayer({
       id: `${t}-point`, type: "circle", source: t, filter: ["==", ["geometry-type"], "Point"],
       paint: {
         "circle-color": THEMES[t].color,
-        "circle-opacity": 0.85,
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, grow(1.3, 3), 5, grow(2.6, 6), 10, grow(5, 9)] as any,
+        "circle-opacity": 0.95,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, grow(1.6, 3), 5, grow(3, 6), 10, grow(5, 9)] as any,
         "circle-stroke-color": C.sea,
-        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 2, 0, 5, 1],
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 5, 1.2],
       },
     });
   }

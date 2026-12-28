@@ -9,6 +9,10 @@
   Carbon Mapper), and some is share-alike (ODbL). The original project's
   [licence page](https://github.com/JohnnyTheTank/githubs-eye-view/blob/main/docs/topics/licences-and-attribution.md)
   has the credits publishers ask for. Clear the rights before any commercial use.
+- **Satellite imagery:** [NASA Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) through NASA GIBS
+  (public domain); [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus
+  Sentinel data 2016 & 2017, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Later years of that mosaic are
+  non-commercial, so do not swap them in without clearing it.
 - **Base map:** Natural Earth (public domain); [OpenFreeMap](https://openfreemap.org), © OpenMapTiles,
   © OpenStreetMap contributors (ODbL).
 - **Places:** [mledoze/countries](https://github.com/mledoze/countries) (ODbL), [GeoNames](https://www.geonames.org/)

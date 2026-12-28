@@ -44,6 +44,11 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
       expect(n, l.id).toBe(l.count);
     }
   });
+  it("sums up the Baltic with items that exist", () => {
+    const brief = read("baltic.json");
+    expect(brief).toHaveLength(4);
+    for (const b of brief) for (const x of b.items) expect(x.i, b.name).toBeLessThan(layers.find((l: any) => l.id === x.l).count);
+  });
   it("offers views made of layers that exist", () => {
     const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);
     expect(PRESETS.flatMap((p) => p.layers ?? []).filter((id) => !known.has(id))).toEqual([]);

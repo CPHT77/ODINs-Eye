@@ -21,6 +21,7 @@ import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, impactThen, RULES } from "../shared/impact.ts";
 import { makeStory, type Report } from "../shared/brief.ts";
 import { AHEAD, calendar, DECISIONS } from "../shared/decisions.ts";
+import { pickTenders } from "../shared/tenders.ts";
 import { stories, type Told } from "../shared/stories.ts";
 import { tidy } from "../shared/words.ts";
 import { countryFinder, townFinder } from "./countries.ts";
@@ -186,8 +187,11 @@ const all = [...perStory.values()].map((rs) => {
   if (!story.sources.length && from) story.sources.push({ n: from.name, u: `https://github.com/${from.repo}` });
   return story;
 }).sort((a, b) => b.t - a.t);
-const v = hash([recent, all, events, DECISIONS, AHEAD]);
-write(`decisions.${v}.json`, { decisions: DECISIONS, ahead: AHEAD });
+// From `npm run tenders`; without it the page shows none.
+const ted = existsSync(join(DATA, "tenders.json")) ? read(join(DATA, "tenders.json")) : undefined;
+const tenders = ted ? { readAt: ted.readAt, list: pickTenders(ted.notices, new Date(now).toISOString().slice(0, 10)) } : undefined;
+const v = hash([recent, all, events, DECISIONS, AHEAD, tenders?.list]);
+write(`decisions.${v}.json`, { decisions: DECISIONS, ahead: AHEAD, tenders });
 // Its name stays the same, because calendars on phones come back to it.
 writeFileSync(join(OUT, "dates.ics"), calendar(AHEAD, manifest.generatedAt));
 write(`events.${v}.json`, events);

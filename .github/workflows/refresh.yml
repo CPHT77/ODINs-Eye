@@ -43,6 +43,8 @@ jobs:
       - run: npm run collect
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - run: npm run tenders
+        continue-on-error: true
       # The feeds a visitor can add. They change slowly and there are hundreds, so every six hours is enough, and none of
       # them may hold up the site.
       - name: Read the extra feeds

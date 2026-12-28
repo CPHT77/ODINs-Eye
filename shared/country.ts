@@ -1,8 +1,7 @@
 /** What a country's page on the Statistics screen says. Only sums and sentences: no DOM and no network here. */
 import { count, type Event, type EventSet, FEW, shift } from "./history.ts";
-
-/** The countries with a page of their own, in the order of the buttons. */
-export const FOLLOWED = ["DK", "PL", "DE", "UA", "FI", "EE", "LV", "LT", "SE", "NO", "RO"];
+import type { Place } from "./places.ts";
+import type { Story } from "./brief.ts";
 
 /** Daily squares of half a degree with poor GPS, per country: [10% of aircraft or more, half of them or more]. */
 export interface Jamming { since: string; days: Record<string, Record<string, [number, number]>> }
@@ -36,11 +35,22 @@ export function answer(events: Event[], o: { one: string; many?: string; where: 
   return `${first}${than}.${now + before < FEW ? " That is too few to call a trend." : ""}`;
 }
 
+/** Map squares with poor GPS on one day, and those where it was at least half of the aircraft. */
+export const squares = (day: Record<string, [number, number]>, codes: string[]): [number, number] =>
+  codes.reduce<[number, number]>(([a, b], c) => [a + (day[c]?.[0] ?? 0), b + (day[c]?.[1] ?? 0)], [0, 0]);
+
 /** The first thing a country's page says. */
-export function lead(c: string, name: string, sets: { airspace: EventSet; sightings: EventSet }, today: string): string {
-  if (c === "UA") return "Ukraine is at war, so nothing there counts as an incursion. This page shows the most serious events, jamming and cyber attacks.";
-  const crossed = sets.airspace.events.filter((e) => !e.open && e.k === "drone" && e.c.includes(c));
-  const reports = sets.sightings.events.filter((e) => e.c.includes(c));
+export function lead(p: Place, sets: { airspace: EventSet; sightings: EventSet }, stories: Pick<Story, "title" | "t" | "w">[], today: string): string {
+  if (p.id === "UA") return "Ukraine is at war, so nothing there counts as an incursion. This page shows the most serious events, jamming and cyber attacks.";
+  const name = p.long;
+  if (!p.listed) {
+    const top = [...stories].sort((a, b) => b.w - a.w || b.t - a.t)[0];
+    if (!top) return `No event of high impact in ${name} in this site's sources for the past 30 days.`;
+    return `${cap(s(stories.length, "event"))} of high impact in ${name} in the past 30 days. The most serious was ${daysAgo(new Date(top.t * 60_000).toISOString().slice(0, 10), today)}: ${top.title}${/[.…]$/.test(top.title) ? "" : "."}`;
+  }
+  const here = (e: Event) => e.c.some((c) => p.c.includes(c));
+  const crossed = sets.airspace.events.filter((e) => !e.open && e.k === "drone" && here(e));
+  const reports = sets.sightings.events.filter(here);
   const seen = count(reports, today, 365, sets.sightings.even).now;
   if (!count(crossed, today, 365, sets.airspace.even).now)
     return `No confirmed drone incursion into ${name} is on the public list for the past 12 months. ${seen ? `There ${seen === 1 ? "is" : "are"} ${s(seen, "report")} of drones seen, but none is known to have crossed the border.` : reports.length ? `The latest report of drones seen in this source is from ${dayText(reports[0].d)}.` : "This source has no report of drones seen there."}`;
@@ -48,16 +58,16 @@ export function lead(c: string, name: string, sets: { airspace: EventSet; sighti
 }
 
 /** What is different from the 30 days before, only where the source covered both evenly. */
-export function changes(c: string, sets: EventSet[], jam: Jamming | undefined, today: string): string[] {
+export function changes(codes: string[], sets: EventSet[], jam: Jamming | undefined, today: string): string[] {
   const out: string[] = [];
   for (const set of sets) {
-    const { now, before } = count(set.events.filter((e) => !e.open && e.c.includes(c)), today, 30, set.even);
+    const { now, before } = count(set.events.filter((e) => !e.open && e.c.some((c) => codes.includes(c))), today, 30, set.even);
     if (before === undefined || (!now && !before)) continue;
     out.push(`${set.name}: ${now} in the past 30 days, ${before} in the 30 days before.${now + before < FEW ? " Too few to call a trend." : ""}`);
   }
   const days = Object.keys(jam?.days ?? {}).sort();
   const [last, week] = [days.at(-1), days.length && shift(days.at(-1)!, -7)];
-  if (last && week && jam!.days[week]) out.push(`GPS jamming: ${jam!.days[last][c]?.[0] ?? 0} map squares on the latest day, ${jam!.days[week][c]?.[0] ?? 0} a week earlier.`);
+  if (last && week && jam!.days[week]) out.push(`GPS jamming: ${squares(jam!.days[last], codes)[0]} map squares on the latest day, ${squares(jam!.days[week], codes)[0]} a week earlier.`);
   return out;
 }
 

@@ -26,6 +26,8 @@ export interface Decision {
   d: string;
   /** Countries, as ISO codes; none for the EU or NATO as a whole. */
   c: string[];
+  /** Decided by the EU, or together with it. */
+  eu?: true;
   who: string;
   themes: (keyof typeof THEMES_OF)[];
   stage: keyof typeof STAGES;
@@ -46,7 +48,7 @@ export const DECISIONS: Decision[] = [
     sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2026/12/27/poland-to-extend-drone-detection-network-along-entire-eastern-border/" }, { n: "Defence Matters", u: "https://defencematters.eu/poland-border-guard-drone-detection-expansion-200-million/" }],
   },
   {
-    id: "eu-edip-first", d: "2026-12-21", c: [], who: "European Union", themes: ["industry", "air", "drones"], stage: "funded",
+    id: "eu-edip-first", d: "2026-12-21", c: [], eu: true, who: "European Union", themes: ["industry", "air", "drones"], stage: "funded",
     title: "EU pays for the first joint weapons purchases under its new defence programme",
     what: "The Commission grants 61.2 million euros to five joint purchases by 16 member states and Norway. It expects them to lead to orders of at least 11.2 billion euros for missiles, counter-drone systems, torpedoes and naval mines. Denmark, Germany, Poland and the Baltic states each take part in at least one.",
     why: "The grants are small, but they decide who buys together, and countries that buy together tend to stay with the same system for decades. The next round also covers air defence, ships, command systems and space.",
@@ -60,7 +62,7 @@ export const DECISIONS: Decision[] = [
     sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2026/12/19/denmark-to-buy-more-samp-t-systems-to-counter-ballistic-missiles/" }, { n: "Nordisk Post", u: "https://www.nordiskpost.com/2026/12/19/denmark-air-defence-more-samp-t-systems/" }],
   },
   {
-    id: "eu-ua-industry", d: "2026-12-17", c: ["UA"], who: "European Union and Ukraine", themes: ["industry", "drones", "air"], stage: "agreed",
+    id: "eu-ua-industry", d: "2026-12-17", c: ["UA"], eu: true, who: "European Union and Ukraine", themes: ["industry", "drones", "air"], stage: "agreed",
     title: "EU and Ukraine agree to build drone and missile defences together",
     what: "Ursula von der Leyen and Volodymyr Zelensky signed a memorandum on joint production of defences against drones and missiles. The Commission moves 1 billion euros from loans into grants that help industry make more, and wants Ukraine to get equipment in 2027.",
     why: "Ukraine knows what works against drones, and Europe has the money and the factories. A memorandum is not an order, so the first grants will show how much of it is real.",
@@ -74,7 +76,7 @@ export const DECISIONS: Decision[] = [
     sources: [{ n: "Latin Times, citing Ritzau and Europa Press", u: "https://www.latintimes.com/denmark-warns-rising-baltic-russia-nato-tensions-602966" }],
   },
   {
-    id: "eu-iris2-launches", d: "2026-12-10", c: [], who: "European Union", themes: ["space", "cyber"], stage: "negotiating",
+    id: "eu-iris2-launches", d: "2026-12-10", c: [], eu: true, who: "European Union", themes: ["space", "cyber"], stage: "negotiating",
     title: "EU reserves 22 rocket launches for its own secure satellite network",
     what: "The Commission has signed a first letter with Arianespace for 22 launches of the IRIS² network. The final contracts are still being negotiated. The 348 satellites are due to go up from 2029 to 2032.",
     why: "Governments and armed forces in Europe lean on American satellites for secure links. IRIS² is meant to change that, but not before the end of the decade.",

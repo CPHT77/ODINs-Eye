@@ -112,8 +112,12 @@ function go(tab: string) {
   if (tab === "sources") drawSources();
   if (tab === "stats") drawStats({
     stories, open: openStory,
-    decisions: (c) => decisions.filter((x) => x.c.includes(c)).map((x) => decisionItem(x, { copy: (text) => copy(text, "Brief copied") })),
-    map: (c) => { const p = PRESETS.find((x) => x.id === ({ DK: "baltic", PL: "poland", DE: "germany", UA: "ukraine" } as Record<string, string>)[c]); return p && (() => choosePreset(p)); },
+    decisions: (p) => decisions.filter((x) => (p.id === "eu" && x.eu) || x.c.some((c) => p.c.includes(c))).map((x) => decisionItem(x, { copy: (text) => copy(text, "Brief copied") })),
+    map: (p) => {
+      const own = ({ DK: "baltic", PL: "poland", DE: "germany", UA: "ukraine" } as Record<string, string>)[p.id];
+      const view = PRESETS.find((x) => x.id === (own ?? "world"))!;
+      choosePreset(own ? view : { ...view, box: p.box, area: p.box, countries: p.c, region: `in ${p.long}` });
+    },
   });
   if (tab === "today" || tab === "latest") $("dash").scrollTop = 0;
 }

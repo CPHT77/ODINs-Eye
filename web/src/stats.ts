@@ -1,6 +1,7 @@
 /** The Statistics page: how often something happened, where, and whether that is changing. Sums are in shared/history.ts. */
 import { choose, count, type Event, type EventSet, FEW, type HistoryFile, months, PERIODS, ranking, shift, typicalGap } from "../../shared/history.ts";
 import { answer, type Jamming, OFFICIAL } from "../../shared/country.ts";
+import { placeById } from "../../shared/places.ts";
 import { countryPage, type Extras } from "./country.ts";
 import { getJson } from "./store.ts";
 import type { Preset } from "./themes.ts";
@@ -69,7 +70,7 @@ export async function drawTeaser(open: () => void, view?: Preset) {
   box.replaceChildren(
     el("h2", {}, own ? `Drone incursions ${view!.region}` : "Drone incursions, all countries"),
     el("div", { class: "st-mini" }, ...PERIODS.map((p) => el("div", {}, el("b", {}, String(count(events, todayUtc(), p.days, set.even).now)), el("span", {}, p.name)))),
-    el("button", { class: "plain", onclick: open }, "Open statistics"),
+    el("button", { class: "plain", onclick: open }, "Open the numbers"),
   );
   box.hidden = false;
 }
@@ -100,10 +101,10 @@ function draw(body: HTMLElement) {
     if (focus) body.querySelector<HTMLElement>(`[data-k="${focus}"]`)?.focus();
   };
   const modes = el("div", { class: "modes", role: "group", "aria-label": "Show" },
-    el("button", { "data-k": "mc", "aria-pressed": String(!!pick.page), onclick: again({ page: pick.page || "DK" }) }, "By country"),
+    el("button", { "data-k": "mc", "aria-pressed": String(!!pick.page), onclick: again({ page: pick.page || "DK" }) }, "By place"),
     el("button", { "data-k": "ma", "aria-pressed": String(!pick.page), onclick: again({ page: "" }) }, "All numbers"));
   if (pick.page) {
-    const parts = countryPage(pick.page, sets!, today, {
+    const parts = countryPage(placeById(pick.page), sets!, today, {
       ...extras, jamming,
       all: (set, place) => { again({ page: "", set, place, kind: "" })(); $("stats").scrollTop = 0; },
     }, (c) => again({ page: c })());

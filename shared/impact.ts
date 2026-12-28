@@ -123,7 +123,6 @@ const EUROPE = /^(denmark|norway|sweden|finland|iceland|estonia|latvia|lithuania
 
 export const RULES: Record<string, Rule> = {
   earthquakes: quake,
-  "live-usgs": quake,
   "drone-incidents": {
     days: 14,
     rate: (p, x) => {

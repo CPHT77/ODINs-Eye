@@ -18,7 +18,7 @@ import { DRONE_REPO } from "../collector/sources/_drones.ts";
 import { firstCountry, headline, major } from "../collector/sources/major-cyber-attacks.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
-import type { Jamming } from "../shared/country.ts";
+import type { Jamming, Targets } from "../shared/country.ts";
 import type { Event, EventSet, HistoryFile } from "../shared/history.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { incidents } from "../shared/stories.ts";
@@ -231,3 +231,8 @@ const own: Log = { since: logs.map((l) => l.since).sort()[0] ?? today, names, ev
 writeFileSync(file, JSON.stringify(own));
 writeFileSync(join(OUT, "log.json"), JSON.stringify(own));
 console.log(`history: ${history.sets.map((s) => `${s.id} ${s.events.length}`).join(", ")}, log ${own.events.length} events from ${reports.length} reports since ${own.since}`);
+
+// ---------- influence operations: who was named as a target in public reports of the past year ----------
+const named = existsSync(join(DATA, "influence-operations.geojson")) ? read(join(DATA, "influence-operations.geojson")).features : [];
+const targets: Targets = Object.fromEntries(named.map(({ properties: p }: any) => [p.key, { names: String(p.extra?.operations ?? ""), last: String(p.time).slice(0, 10), u: p.url }]));
+writeFileSync(join(OUT, "targets.json"), JSON.stringify(targets));

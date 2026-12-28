@@ -68,7 +68,6 @@ export function sureness(rs: Report[]): { sure: Sure; by: string } {
   if (first.l === "gps-jamming") return { sure: "measured", by: "GPS quality sent by passing aircraft, one day" };
   if (/^(navarea|navigation)-/.test(first.l)) return { sure: "authority", by: "an official warning to ships" };
   if (first.l === "power-outages") return { sure: "authority", by: "the grid operator's published schedule" };
-  if (/earthquake|usgs/.test(first.l)) return { sure: "measured", by: "seismic stations" };
   const ship = rs.find((r) => r.l === "merchant-ship-attacks" && /officials confirmed|UKMTO/i.test(String(r.p.extra?.weapon)));
   if (ship) return { sure: "authority", by: /UKMTO/i.test(ship.p.extra.weapon) ? "the British maritime agency UKMTO" : "officials" };
   const apart = independent(rs);

@@ -10,14 +10,15 @@ in Poland, Germany and Ukraine first. Each says what happened, why it matters, h
 reader's last visit (kept on the device only). `shared/brief.ts` picks and ranks. `shared/notes.ts` holds the texts that
 were written after reading the reports. Every other story gets an automatic text and says so.
 
-Below the stories, **Decisions** shows what governments, the EU and NATO do about it: `shared/decisions.ts`, picked and
+**Decisions** has its own tab and shows what governments, the EU and NATO decide on defence: `shared/decisions.ts`, picked and
 written by hand from public reports. Each says how far it has come, from a proposal to something in use, and never further
-than its sources do. `AHEAD` in the same file lists public dates to come.
+than its sources do. An entry drops off after 45 days, unless `keep` says that the programme is still under way. `AHEAD` in
+the same file lists public dates to come, which are also published as a calendar, `data/dates.ics`.
 
 ## What is on the map
 
 `shared/focus.ts` lists the layers the site shows and the least impact an item needs. The collector can read almost 600
-more sources, such as fuel prices, river levels and bear sightings. They are off, but their code is still in
+more sources, such as fuel prices, river levels, earthquakes and local power cuts far away. They are off, but their code is still in
 `collector/sources`. To bring one back, add its id to that list.
 
 Ships, cables, pipelines, wind farms and power plants are there every day, so they are drawn faint, as a backdrop. Next to
@@ -31,8 +32,6 @@ an event that bears on them they are drawn in full. The map starts with high-imp
 2. `scripts/build-data.ts` packs the result into small files, one set per layer.
 3. `web/` is the site: a MapLibre globe, the layer list, the dashboard and the source register.
 4. `.github/workflows/refresh.yml` repeats this every hour and publishes to GitHub Pages.
-
-The browser itself reads one feed between refreshes: USGS earthquakes of magnitude 6 and up, every minute.
 
 How much an event matters is set by fixed rules per layer in `shared/impact.ts`: high, elevated or routine, with a
 sentence on why. High means that somebody who works in defence would stop to read it. "Play" flies through the
@@ -58,7 +57,7 @@ writes its records.
 
 **By place** has one page per country or region in `shared/places.ts`. Each starts with a sentence that answers the question, and keeps confirmed incursions apart from drones that were
 only seen (`shared/country.ts`). `jamming.json` keeps daily GPS jamming per country, because its source only has the latest
-day. `scripts/pattern.ts` tests by hand whether incursions into Poland and Romania come with heavy attacks next door.
+day. `targets.json` lists the influence operations that public reports name each country as a target of. `scripts/pattern.ts` tests by hand whether incursions into Poland and Romania come with heavy attacks next door.
 
 ## Run it
 

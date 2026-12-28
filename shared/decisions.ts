@@ -8,7 +8,7 @@ import { sentences, type Story } from "./brief.ts";
 
 export const STAGES = {
   assessment: { name: "Official assessment", means: "An authority's judgement. Nothing has been decided." },
-  proposal: { name: "Proposed", means: "Somebody has asked for it. Nobody has agreed yet." },
+  proposal: { name: "Proposed", means: "On the table. The final decision has not been made." },
   negotiating: { name: "Being negotiated", means: "The parties are still working out the terms." },
   agreed: { name: "Agreed in principle", means: "A declaration or memorandum. No order has been placed." },
   decided: { name: "Decided", means: "The decision is made. A signed contract has not been reported." },
@@ -17,8 +17,8 @@ export const STAGES = {
   delivered: { name: "In use", means: "Delivered and working, according to the source." },
 } as const;
 export const THEMES_OF = {
-  drones: "Counter-drone", air: "Air defence", infrastructure: "Infrastructure", cyber: "Cyber", navigation: "GPS and navigation",
-  space: "Space", arctic: "Arctic", industry: "Industry and funding",
+  drones: "Counter-drone", infrastructure: "Sea and infrastructure", ew: "Jamming and electronic warfare", air: "Air defence",
+  aircraft: "Aircraft", cyber: "Cyber", space: "Space", arctic: "Arctic", industry: "Budgets and industry",
 } as const;
 export interface Decision {
   id: string;
@@ -35,13 +35,99 @@ export interface Decision {
   what: string;
   why: string;
   sources: { n: string; u: string }[];
+  /** Days to keep it, for a programme that is still under way. */
+  keep?: number;
 }
 /** A date ahead, with what happens then. */
 export interface Ahead { d: string; to?: string; title: string; note: string; u: string }
 
 export const DECISIONS: Decision[] = [
   {
-    id: "pl-border-drones", d: "2026-12-22", c: ["PL"], who: "Poland", themes: ["drones", "infrastructure"], stage: "funded",
+    id: "jp-budget-2027", d: "2026-12-25", c: ["JP"], who: "Japan", themes: ["drones", "industry"], stage: "proposal",
+    title: "Japan's Cabinet approves a record defence budget with more for drones",
+    what: "The draft for the year from April is more than 13.4 trillion yen, about 77 billion euros. Of that, 400 billion yen is for developing and mass-producing drones for reconnaissance, targeting and attack. The navy gets a new unit for uncrewed vehicles.",
+    why: "Japan wants drones in large numbers, to deter China. It is still a draft budget.",
+    sources: [{ n: "Euronews", u: "https://www.euronews.com/2026/12/25/japan-approves-a-record-773-billion-defence-budget" }],
+  },
+  {
+    id: "us-ndaa-2027", d: "2026-12-20", c: ["US"], who: "United States", themes: ["industry"], stage: "proposal",
+    title: "U.S. Congress ends the year without a defence policy law",
+    what: "The House rejected the compromise text of the yearly defence act on 16 December. The Senate failed on 20 December to open debate on its own version. A stopgap law keeps most agencies funded until 19 March 2027.",
+    why: "New rules and programmes that need the act have to wait until Congress agrees.",
+    sources: [{ n: "NDAA tracker", u: "https://ndaa.ai/updates/2026-12-08" }],
+  },
+  {
+    id: "sa-missile-warning", d: "2026-12-18", c: ["SA"], who: "United States and Saudi Arabia", themes: ["space", "air"], stage: "proposal",
+    title: "U.S. clears a possible 12 billion dollar missile warning system for Saudi Arabia",
+    what: "The State Department told Congress about a possible sale of satellites that spot ballistic missile launches, with ground stations and secure links. No supplier has been chosen; there will be a competition.",
+    why: "Few countries can see missile launches from space themselves. Saudi Arabia faces missiles from Iran and has been attacked by the Houthis.",
+    sources: [{ n: "Defence Industry Europe", u: "https://defence-industry.eu/u-s-state-department-approves-possible-12-billion-sale-of-space-based-missile-warning-system-to-saudi-arabia/" }],
+  },
+  {
+    id: "gb-drone-powers", d: "2026-12-18", c: ["GB"], who: "United Kingdom", themes: ["drones"], stage: "decided",
+    title: "British forces get the power to stop drones at defence sites",
+    what: "The Armed Forces Act 2026 lets defence personnel use approved equipment to detect and defeat drones that threaten defence sites, property and activities anywhere in the country. Airspace closed to drones grows from 44 defence sites by another 155.",
+    why: "Seeing a drone is of little use if nobody on the base may stop it. The law settles who may.",
+    sources: [{ n: "Unmanned Airspace", u: "https://www.unmannedairspace.info/counter-uas-systems-and-policies/new-c-uas-policy-to-protect-military-sites-becomes-law-in-the-uk/" }],
+  },
+  {
+    id: "fr-interceptors", d: "2026-12-14", c: ["FR"], who: "France", themes: ["drones"], stage: "funded",
+    title: "France picks eight teams to develop drones that stop drones",
+    what: "The procurement agency, DGA, has set aside 18.7 million euros for light interceptor drones. Eight teams are in the first phase, five of them led by French companies. Tests are planned for 2027, and an order can follow.",
+    why: "France says what it has today falls short in both numbers and cost. More than one team can win, and one of them was founded only last year.",
+    sources: [{ n: "Zone Militaire (in French)", u: "https://www.opex360.com/2026/12/14/le-ministere-des-armees-met-huit-industriels-en-concurrence-pour-developper-un-drone-intercepteur/" }],
+  },
+  {
+    id: "pl-f16-ew", d: "2026-12-08", c: ["PL"], who: "Poland and seven other countries", themes: ["ew", "aircraft"], stage: "contract",
+    title: "More F-16s get a new system against radar and missiles",
+    what: "L3Harris says it has a contract worth 544 million dollars from Lockheed Martin for more Viper Shield systems, which protect F-16s by jamming radar and missiles. Eight countries have chosen it, among them Poland, and 279 systems are now on order.",
+    why: "Protection against modern air defence decides whether older fighters stay useful. The figures come from the maker.",
+    sources: [{ n: "Defence Industry Europe", u: "https://defence-industry.eu/l3harris-says-it-won-544-million-contract-for-f-16-viper-shield-electronic-warfare-systems/" }],
+  },
+  {
+    id: "eu-cyber-act", d: "2026-12-03", c: [], eu: true, who: "European Union", themes: ["cyber"], stage: "negotiating",
+    title: "EU countries want to vet risky technology suppliers one by one",
+    what: "A new compromise text for the revised Cybersecurity Act drops the power to label whole countries as high risk. The Commission would judge single suppliers instead. The member states have not agreed yet, and Parliament still has to take its position.",
+    why: "It decides which suppliers may stay in Europe's networks. Talks go on in 2027, so nobody has to change anything yet.",
+    sources: [{ n: "The European Post", u: "https://theeuropeanpost.eu/policy-gazette/cybersecurity-act-revision-swaps-high-risk-country-labels-for-vetting/" }],
+  },
+  {
+    id: "se-baltic-drones", d: "2026-10-22", c: ["SE"], who: "Sweden", themes: ["infrastructure"], stage: "delivered", keep: 365,
+    title: "Sweden hires uncrewed boats to watch the Baltic Sea",
+    what: "Four Saildrone vessels with radar and cameras watch shipping for the Swedish navy for a year. The American company runs them, and the navy decides where they go.",
+    why: "Sweden buys surveillance as a service instead of buying ships. The Baltic is where cables and pipelines have been damaged.",
+    sources: [{ n: "Baltic Sentinel", u: "https://balticsentinel.eu/8575204/sweden-hires-u-s-private-company-to-patrol-the-baltic-sea" }],
+  },
+  {
+    id: "de-net-interceptors", d: "2026-10-15", c: ["DE"], who: "Germany", themes: ["drones"], stage: "contract", keep: 365,
+    title: "Germany orders drones that catch other drones with a net",
+    what: "The armed forces confirm the contract but not the price. The trade site hartpunkt puts the first order at about 165 million euros, in a framework that can pass 1.1 billion. The first systems are due in 2027.",
+    why: "A net brings the drone down with less risk of falling debris, and leaves it whole for investigators. The systems are meant to protect military sites.",
+    sources: [{ n: "Adria Defense", u: "https://www.adriadefense.com/germany-signs-counter-drone-contract-approves-patriot-units/" }],
+  },
+  {
+    id: "ca-arctic-radar", d: "2026-06-22", c: ["CA"], who: "Canada", themes: ["arctic", "air"], stage: "contract", keep: 365,
+    title: "Canada buys a long-range radar for the Arctic from Australia",
+    what: "Canada signed an agreement with Australia worth 2.5 billion Canadian dollars. The radar sees beyond the horizon, and a first version should work in December 2029.",
+    why: "It gives early warning from the U.S. border to the Arctic Circle and replaces much of the old chain of radar stations in the north.",
+    sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2026/12/20/norad-modernization-canadas-arctic-defense-overhaul-explained/" }],
+  },
+  {
+    id: "dk-f35", d: "2026-04-21", c: ["DK"], who: "Denmark", themes: ["aircraft"], stage: "contract", keep: 365,
+    title: "Denmark's order for 16 more F-35s is settled",
+    what: "The order brings the fleet to 43 aircraft by 2030. Eight come in production lot 20, six in lot 21 and two in lot 22.",
+    why: "It settles the size of the Danish fighter fleet. Denmark's National Audit Office said in June that the project costs nearly 1.91 billion euros more than first estimated.",
+    sources: [{ n: "Militarnyi", u: "https://militarnyi.com/en/news/denmark-expand-f-35a-fleet-43-fighter-jets/" }],
+  },
+  {
+    id: "se-satellites", d: "2026-01-12", c: ["SE"], who: "Sweden", themes: ["space"], stage: "contract", keep: 365,
+    title: "Sweden buys its own reconnaissance satellites",
+    what: "The Swedish armed forces order about ten satellites with radar and cameras from the Finnish company ICEYE and the American company Planet Labs, with the first due in 2026. Sweden will own and run them.",
+    why: "Sweden gets its own view from space, years before its first target of 2030.",
+    sources: [{ n: "FlightGlobal", u: "https://www.flightglobal.com/defence/swedish-military-to-field-first-space-based-isr-capability-this-year/165930.article" }],
+  },
+  {
+    id: "pl-border-drones", d: "2026-12-22", c: ["PL"], who: "Poland", themes: ["drones"], stage: "funded",
     title: "Poland extends drone detection along its whole eastern border",
     what: "The interior ministry sets aside 200 million zloty, about 48 million dollars, to watch for low-flying drones along nearly 1,200 km of border with Russia, Belarus and Ukraine. The equipment goes on 26 towers of the border guard. The aim is to finish by the end of 2027.",
     why: "Small drones that fly low are hard to see on ordinary radar, and one has just crashed near Hrubieszów. The money is for finding drones. The reports say nothing about who stops them.",
@@ -145,11 +231,11 @@ const DAY = 86_400_000;
 export const KEEP_DAYS = 45;
 /** Those recent enough to show, newest first. */
 export const current = (all: Decision[], today: string) =>
-  all.filter((x) => x.d <= today && Date.parse(today) - Date.parse(x.d) <= KEEP_DAYS * DAY).sort((a, b) => b.d.localeCompare(a.d));
+  all.filter((x) => x.d <= today && Date.parse(today) - Date.parse(x.d) <= (x.keep ?? KEEP_DAYS) * DAY).sort((a, b) => b.d.localeCompare(a.d));
 export const ahead = (all: Ahead[], today: string) => all.filter((x) => (x.to ?? x.d) >= today).sort((a, b) => a.d.localeCompare(b.d));
 
 const ABOUT: [keyof typeof THEMES_OF, RegExp][] = [
-  ["drones", /drone/i], ["air", /missile|air defence|airspace/i], ["cyber", /cyber|hack|ransom/i], ["navigation", /\bGPS\b|jamming/i],
+  ["drones", /drone/i], ["air", /missile|air defence|airspace/i], ["cyber", /cyber|hack|ransom/i], ["ew", /\bGPS\b|jamming/i],
   ["infrastructure", /cable|pipeline|power|grid|refinery|port\b|airport/i],
 ];
 /** Decisions on the same subject by or about the country where something happened, newest first. It does not say that one led to the other. */

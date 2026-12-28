@@ -6,6 +6,9 @@ import type { Story } from "./brief.ts";
 /** Daily squares of half a degree with poor GPS, per country: [10% of aircraft or more, half of them or more]. */
 export interface Jamming { since: string; days: Record<string, Record<string, [number, number]>> }
 
+/** Influence operations that public reports of the past year name each country as a target of. */
+export type Targets = Record<string, { names: string; last: string; u?: string }>;
+
 /** Counts and quotes by authorities, which see more than a list of public reports. */
 export const OFFICIAL: Record<string, { set: "airspace" | "sightings"; text: string; url: string }[]> = {
   RO: [{ set: "airspace", text: "Romania's defence ministry counted 30 drone entries from January to 3 October 2026, against 9 in all of 2025.", url: "https://en.lb.ua/news/2026/10/03/43928_romania_records_84_russian_drone.html" }],

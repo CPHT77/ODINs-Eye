@@ -50,7 +50,7 @@ export const sureLine = (s: Story) => h("p", { class: `sure ${s.sure}`, title: S
 const regions = new Intl.DisplayNames("en", { type: "region" });
 export const placeOf = (s: Story) => (s.c ? regions.of(s.c) : "At sea");
 
-export interface Doors { open(s: Story): void; play(list: Story[]): void; copy(text: string): void }
+export interface Doors { open(s: Story): void; play(list: Story[]): void; copy(text: string): void; decisions(): void }
 export function drawToday(doors: Doors) {
   const top = pickBrief(stories);
   const { before, since } = readSeen();
@@ -81,8 +81,11 @@ export function drawToday(doors: Doors) {
       h("button", { class: "go", onclick: () => doors.play(top) }, "Play today's brief"),
       h("ol", { class: "stories" }, ...top.map(item)),
     ] : [h("p", { class: "empty" }, "Nothing important today. That is a good answer too.")]),
-    ...decisionList(known, doors),
+    ...(decisions.length ? [h("h2", { class: "next only-phone" }, "Latest decision"),
+      h("p", { class: "only-phone" }, h("button", { class: "row-link", onclick: () => showDecision(decisions[0].id) }, decisions[0].title), ` ${STAGES[decisions[0].stage].name}.`),
+      h("p", { class: "only-phone" }, h("button", { class: "plain wide", onclick: doors.decisions }, "All decisions and dates ahead"))] : []),
   );
+  document.getElementById("decisions")!.replaceChildren(...decisionList(known, doors));
   keepSeen();
 }
 let theme = "";
@@ -92,7 +95,7 @@ const when = (x: Ahead) => !x.to ? dayOf(x.d, true) : x.d.slice(0, 7) === x.to.s
 /** One decision: the title and why it matters, the rest on request. */
 export const decisionItem = (x: Decision, doors: Pick<Doors, "copy">, fresh = false) => h("li", { "data-d": x.id },
   h("h3", {}, x.title),
-  h("p", { class: "meta" }, fresh && h("em", {}, "New"), `${x.who}, ${dayOf(x.d)}`),
+  h("p", { class: "meta" }, fresh && h("em", {}, "New"), `${x.who}, ${dayOf(x.d, !!x.keep)}`),
   h("p", {}, sentences(x.why, 1)),
   h("p", { class: "stage", title: STAGES[x.stage].means }, h("b", {}, STAGES[x.stage].name), `. ${STAGES[x.stage].means}`),
   h("details", {}, h("summary", {}, "More"),
@@ -106,15 +109,16 @@ function decisionList(known: Set<string> | undefined, doors: Doors): Node[] {
   const draw = (all: boolean) => {
     const list = decisions.filter((x) => !theme || x.themes.includes(theme as keyof typeof THEMES_OF));
     const chips = Object.entries(THEMES_OF).filter(([k]) => decisions.some((x) => x.themes.includes(k as keyof typeof THEMES_OF)));
-    const pick = (t: string) => () => { theme = t; draw(true); };
+    const pick = (t: string) => () => { theme = t; draw(false); };
     box.replaceChildren(
-      ...(all ? [h("div", { class: "chips", role: "group", "aria-label": "Theme" }, h("button", { "aria-pressed": String(!theme), onclick: pick("") }, "All"), ...chips.map(([k, name]) => h("button", { "aria-pressed": String(k === theme), onclick: pick(k) }, name)))] : []),
-      h("ol", { class: "stories" }, ...(all ? list : decisions.slice(0, 3)).map((x) => decisionItem(x, doors, !!known && !known.has(`d:${x.id}`)))),
-      ...(!all && decisions.length > 3 ? [h("button", { class: "plain wide", onclick: () => draw(true) }, `Show all ${decisions.length}, by theme`)] : []),
+      h("div", { class: "chips", role: "group", "aria-label": "Theme" }, h("button", { "aria-pressed": String(!theme), onclick: pick("") }, "All"), ...chips.map(([k, name]) => h("button", { "aria-pressed": String(k === theme), onclick: pick(k) }, name))),
+      h("ol", { class: "stories" }, ...(all ? list : list.slice(0, 5)).map((x) => decisionItem(x, doors, !!known && !known.has(`d:${x.id}`)))),
+      ...(!all && list.length > 5 ? [h("button", { class: "plain wide", onclick: () => draw(true) }, `Show all ${list.length}`)] : []),
     );
   };
-  draw(!!theme);
+  draw(false);
   showDecision = (id) => {
+    doors.decisions();
     theme = "";
     draw(true);
     const li = box.querySelector<HTMLElement>(`[data-d="${id}"]`)!;
@@ -128,8 +132,8 @@ function decisionList(known: Set<string> | undefined, doors: Doors): Node[] {
     h("time", {}, when(x)), h("div", {}, link(x.u, x.title), h("p", {}, x.note)))));
   drawDates(false);
   return [
-    h("h2", { class: "next" }, "Decisions"),
-    h("p", { class: "meta" }, "What governments, the EU and NATO do about it, and how far each has come. Picked by hand, not a complete list."),
+    h("h2", {}, "Decisions"),
+    h("p", { class: "meta" }, "What governments, the EU and NATO decide on defence, and how far each has come. Picked by hand, not a complete list."),
     box,
     ...(dates.length ? [h("h2", { class: "next" }, "Dates ahead"), list,
       h("div", { class: "acts" },

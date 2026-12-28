@@ -20,7 +20,7 @@ export const THEMES: Record<Theme, { name: string; color: string }> = {
 /** What lies or sails there every day: context for an event, not an event. Drawn faint, and in full next to an event that it bears on. */
 export const BACKDROP = new Set([
   "ship-positions", "danish-waters-ships", "shadow-fleet", "chokepoint-transits", "subsea-pipelines", "subsea-cables",
-  "offshore-wind-farms", "nuclear-power-plants", "radiation",
+  "offshore-wind-farms", "nuclear-power-plants", "radiation", "radar-interference",
 ]);
 /** Events that bear on ships and infrastructure around them, with how far that reaches in km. */
 export const BEARS_ON: Record<string, number> = {
@@ -71,6 +71,25 @@ export const PRESETS: Preset[] = [
     ],
   },
   {
+    id: "drones",
+    name: "Drones and jamming",
+    box: [-10, 36, 45, 68],
+    layers: [
+      "drone-incidents", "drone-incidents-earlier", "gps-jamming", "radar-interference", "airspace-warnings", "airspace-notices",
+      "russia-airport-closures", "military-flights",
+    ],
+  },
+  {
+    id: "sea",
+    name: "Sea and infrastructure",
+    box: [-12, 28, 60, 68],
+    layers: [
+      "ship-positions", "shadow-fleet", "merchant-ship-attacks", "navarea-military-warnings", "submarine-cable-faults",
+      "power-outages", "internet-disruptions", "nuclear-power-plants", "danish-waters-ships", "subsea-pipelines",
+      "subsea-cables", "offshore-wind-farms", "chokepoint-transits", "radiation",
+    ],
+  },
+  {
     id: "poland",
     name: "Poland",
     box: [13.5, 48.8, 25, 55.2],
@@ -98,16 +117,6 @@ export const PRESETS: Preset[] = [
     layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents", "power-outages"],
   },
   {
-    id: "world",
-    name: "World events",
-    box: [-100, -30, 140, 65],
-    layers: [
-      "conflict-events", "ukraine-war", "drone-incidents", "merchant-ship-attacks", "navarea-military-warnings",
-      "poland-rcb-alerts", "major-cyber-attacks", "internet-disruptions", "submarine-cable-faults", "power-outages",
-      "earthquakes", "live-usgs", "gdacs-disaster-alerts", "copernicus-emergency-mapping", "tropical-cyclones", "volcano-alert-levels",
-    ],
-  },
-  {
     id: "arctic",
     name: "Arctic",
     box: [-55, 58, 45, 80],
@@ -120,30 +129,15 @@ export const PRESETS: Preset[] = [
     ],
   },
   {
-    id: "drones",
-    name: "Drones and airspace",
-    box: [-10, 36, 45, 68],
+    id: "world",
+    name: "World events",
+    box: [-100, -30, 140, 65],
     layers: [
-      "drone-incidents", "drone-incidents-earlier", "gps-jamming", "airspace-warnings", "airspace-notices",
-      "russia-airport-closures", "military-flights",
+      "conflict-events", "ukraine-war", "drone-incidents", "merchant-ship-attacks", "navarea-military-warnings",
+      "poland-rcb-alerts", "major-cyber-attacks", "internet-disruptions", "submarine-cable-faults", "power-outages",
     ],
   },
-  {
-    id: "sea",
-    name: "Sea and infrastructure",
-    box: [-12, 28, 60, 68],
-    layers: [
-      "ship-positions", "shadow-fleet", "merchant-ship-attacks", "navarea-military-warnings", "submarine-cable-faults",
-      "power-outages", "internet-disruptions", "nuclear-power-plants", "danish-waters-ships", "subsea-pipelines",
-      "subsea-cables", "offshore-wind-farms", "chokepoint-transits", "radiation",
-    ],
-  },
-  {
-    id: "cyber",
-    name: "Cyber",
-    box: [-125, -35, 150, 65],
-    layers: ["major-cyber-attacks", "internet-disruptions", "submarine-cable-faults"],
-  },
-  { id: "all", name: "Everything" },
-  { id: "none", name: "Clear", layers: [] },
 ];
+/** All layers at once and none, for the list of layers. */
+export const ALL: Preset = { id: "all", name: "Everything" };
+export const NONE: Preset = { id: "none", name: "Clear", layers: [] };

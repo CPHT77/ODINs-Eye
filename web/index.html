@@ -31,12 +31,14 @@
 
 <aside id="layers" class="panel" aria-label="Layers">
   <p class="summary" id="on-summary"></p>
+  <div class="acts" id="layer-sets"></div>
   <div id="themes"></div>
 </aside>
 
 <aside id="dash" class="panel" aria-label="Dashboard">
   <section id="card" hidden aria-live="polite"></section>
   <section id="today" aria-label="Today"></section>
+  <section id="decisions" aria-label="Decisions"></section>
   <section id="stats-teaser" hidden></section>
   <section>
     <h2>Latest reports</h2>
@@ -47,10 +49,6 @@
   <section>
     <h2>In view</h2>
     <div id="inview"></div>
-  </section>
-  <section>
-    <h2>Live feeds</h2>
-    <ul id="live"></ul>
   </section>
 </aside>
 
@@ -98,7 +96,7 @@
 </div>
 
 <nav id="tabs" aria-label="Views">
-  <button data-go="today">Today</button><button data-go="map">Map</button><button data-go="stats">Countries</button><button data-go="more">More</button>
+  <button data-go="today">Today</button><button data-go="decisions">Decisions</button><button data-go="map">Map</button><button data-go="stats">Countries</button><button data-go="more">More</button>
 </nav>
 <div id="toast" role="status"></div>
 <script type="module" src="./src/main.ts"></script>

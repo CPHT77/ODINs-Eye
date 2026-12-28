@@ -164,6 +164,8 @@ describe("regions", () => {
     const by = (id: string) => PRESETS.find((p) => p.id === id);
     expect([inRegion(by("ukraine"), [30.5, 50.4], "UA"), inRegion(by("ukraine"), [34.4, 31.4], "PS"), inRegion(by("ukraine"), [28.3, 48.2], "MD")]).toEqual([true, false, false]);
     expect([inRegion(by("baltic"), [18, 56]), inRegion(by("baltic"), [25.6, 63.4], "FI"), inRegion(by("world"), [34, 31], "PS")]).toEqual([true, true, true]);
+    expect(PRESETS).toHaveLength(8);
+    expect(inRegion(by("arctic"), [31, 50])).toBe(false);
   });
 });
 
@@ -197,12 +199,6 @@ describe("map files", () => {
     const back = decodeLayer(encodeLayer([f(12.5683, 55.6761), f(-70, -20)])).features;
     expect(back.map((b) => b.geometry.coordinates)).toEqual([[12.5683, 55.6761], [-70, -20]]);
     expect(back.map((b) => b.properties!.i)).toEqual([0, 1]);
-  });
-  it("feeds read an empty and a normal answer", () => {
-    const usgs = FEEDS.find((x) => x.id === "live-usgs")!;
-    expect(usgs.read({ features: [] })).toEqual([]);
-    const [q] = usgs.read({ features: [{ geometry: { coordinates: [1, 2, 3] }, properties: { place: "x", mag: 6.1, time: 60_000 } }, { geometry: { coordinates: [1, 2, 3] }, properties: { mag: 4 } }] });
-    expect(q).toMatchObject({ at: [1, 2], t: 1, d: { title: "x", label: "M6.1" } });
   });
 });
 

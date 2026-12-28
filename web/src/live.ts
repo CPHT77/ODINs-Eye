@@ -24,32 +24,8 @@ interface Feed {
 }
 const minutes = (ms: number) => Math.round(ms / 60_000);
 
-export const FEEDS: Feed[] = [
-  {
-    id: "live-usgs",
-    name: "Major earthquakes, minute by minute",
-    theme: "hazards",
-    about: "Earthquakes of magnitude 6 and up that the USGS recorded in the past day.",
-    url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
-    site: "https://earthquake.usgs.gov/earthquakes/map/",
-    credit: "U.S. Geological Survey, public domain",
-    seconds: 60,
-    every: "every minute",
-    read: (b) =>
-      b.features.filter((f: any) => f.properties.mag >= 6).map((f: any) => ({
-        at: f.geometry.coordinates.slice(0, 2),
-        t: minutes(f.properties.time),
-        v: Math.max(0, Math.min(1, (f.properties.mag ?? 0) / 7)),
-        d: {
-          title: f.properties.place ?? "Earthquake",
-          label: typeof f.properties.mag === "number" ? `M${f.properties.mag.toFixed(1)}` : undefined,
-          time: new Date(f.properties.time).toISOString(),
-          url: f.properties.url,
-          extra: { "Depth (km)": f.geometry.coordinates[2], Tsunami: f.properties.tsunami ? "yes" : undefined },
-        },
-      })),
-  },
-];
+/** None at the moment. A feed that is added here shows on the map by itself. */
+export const FEEDS: Feed[] = [];
 
 export function startLive(changed: (id: string) => void) {
   for (const f of FEEDS) {

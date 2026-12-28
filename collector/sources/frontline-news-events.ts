@@ -11,6 +11,8 @@ const THEATRES: Record<string, string> = {
 };
 /** Kinds that are something happening; statements, diplomacy, legal and sanctions news are left out. */
 const KINDS = new Set(["air", "blast", "cyber", "deploy", "drone", "ground", "mine", "missile", "naval"]);
+/** "Moscow targets Kyiv" happened in Kyiv: a capital that acts in the headline is a government, not a place. */
+const ACTS = /\b(moscow|kremlin) (targets?|attacks?|strikes?|launche[sd]|hits|fires|says?|claims?|bombs|pounds|shells)\b/i;
 /** Positions that are more than "somewhere in this country". */
 const PRECISE = new Set(["metro", "place", "sea", "off", "area"]);
 
@@ -32,6 +34,7 @@ export default defineSource({
       if (!Array.isArray(d.events)) throw new Error(`${file}.json: no events array`);
       for (const e of d.events) {
         if (!(e.ts >= since) || !KINDS.has(e.type) || !PRECISE.has(e.loc?.kind)) continue;
+        if (/^moscow$/i.test(e.loc.name ?? "") && ACTS.test(e.title ?? "")) continue;
         // Reports of one story share a cluster id.
         const id = String(e.cid ?? e.id);
         const s = stories.get(id);

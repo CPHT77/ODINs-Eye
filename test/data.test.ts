@@ -9,6 +9,7 @@ import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { FEEDS } from "../web/src/live.ts";
+import { routeOf } from "../shared/routes.ts";
 import { stories } from "../shared/stories.ts";
 import { pickRound } from "../web/src/play.ts";
 import { PRESETS } from "../web/src/themes.ts";
@@ -116,6 +117,19 @@ describe("stories", () => {
     const now = Date.now();
     const at = (s: number, h: number) => ({ l: war, i: h, t: now / 60_000 - h * 60, p: 3, at: [h * 5, 0] as [number, number], s });
     expect(pickRound([at(1, 30), at(1, 5), at(2, 8), at(1, 200)], 168, now).list).toMatchObject([{ i: 5, more: 1 }, { i: 8, more: 0 }]);
+  });
+});
+
+describe("routes", () => {
+  it("are drawn only where reports give one", () => {
+    const finland = routeOf("drone-incidents", { time: "2026-12-23", title: "Pihtipudas area" }, [25.6, 63.4])!;
+    expect(finland.via).toHaveLength(2);
+    expect(finland.source!.url).toMatch(/^https:/);
+    // The direction is known, the launch site is not.
+    const riyadh = routeOf("conflict-events", { title: "Houthi missile debris kills 2 in Riyadh", label: "missile" }, [46.7, 24.7])!;
+    expect([riyadh.from![2], riyadh.via.length, riyadh.end]).toEqual(["Houthi-held Yemen", 1, "shot down"]);
+    expect(routeOf("conflict-events", { title: "Kyiv hit by Russian missiles", label: "missile" }, [30.5, 50.4])).toBeUndefined();
+    expect(routeOf("drone-incidents", { time: "2026-12-23", title: "Soroca District" }, [28.3, 48.2])).toBeUndefined();
   });
 });
 

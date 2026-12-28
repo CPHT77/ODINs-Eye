@@ -3,9 +3,11 @@ import "@fontsource-variable/schibsted-grotesk/wght.css";
 import "./style.css";
 import type { Theme } from "../../collector/lib/themes.ts";
 import { impact, impactThen, LEVELS } from "../../shared/impact.ts";
+import { routeOf } from "../../shared/routes.ts";
+import { createAnim, frameRoute, sceneOf } from "./anim.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
-import { createPlayer, type Event as Playable, pickRound } from "./play.ts";
+import { createPlayer, type Event as Playable, NEAR, pickRound } from "./play.ts";
 import { drawStats, drawTeaser } from "./stats.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
 import { type Preset, PRESETS, THEMES } from "./themes.ts";
@@ -365,6 +367,7 @@ let turn = 0;
 let swapping = false;
 function closeCard() {
   turn++;
+  anim.stop();
   $("card").hidden = true;
   (map.getSource("picked") as any)?.setData({ type: "FeatureCollection", features: [] });
   if (document.body.dataset.tab === "item") go("map");
@@ -393,7 +396,11 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
   const feed = FEEDS.find((f) => f.id === id);
   const url = web(d.url);
   const img = web(d.image);
-  const { level, why, watch } = rate(id, d);
+  const rated = rate(id, d);
+  const { level } = rated;
+  const route = level === 3 ? routeOf(id, d, at) : undefined;
+  const why = route?.why ?? rated.why;
+  const watch = route?.watch ?? rated.watch;
   const pic = h("div");
   const card = $("card");
   card.replaceChildren(h("div", {},
@@ -405,9 +412,10 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
         : h("span"),
       h("button", { class: "plain", onclick: closeCard }, "Close")),
     h("p", { class: "of" }, h("span", { class: "dot", color: THEMES[layer.theme].color }), layer.name),
-    h("h3", {}, String(d.title ?? layer.name)),
+    h("h3", {}, String(route?.title ?? d.title ?? layer.name)),
     (d.label ?? d.value) !== undefined && h("p", { class: "val" }, String(d.label ?? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}`)),
-    level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`), h("p", {}, h("b", {}, "Why it matters: "), why), watch && h("p", {}, h("b", {}, "What to watch: "), watch)),
+    level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`), h("p", {}, h("b", {}, "Why it matters: "), why), watch && h("p", {}, h("b", {}, "What to watch: "), watch),
+      route && h("p", {}, h("b", {}, "The path: "), route.basis, route.source && " ", route.source && link(route.source.url, route.source.name))),
     h("dl", {},
       ...[
         ["Time", d.time && !Number.isNaN(Date.parse(d.time)) ? `${new Date(d.time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} (${ago(Date.parse(d.time))})` : undefined],
@@ -426,7 +434,10 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
   if (phone.matches) go("item");
   (map.getSource("picked") as any).setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: at } });
   if (fly) flyTo(at, Math.max(map.getZoom(), 5));
+  if (level === 3) anim.start(at, sceneOf(id, d), route);
+  else anim.stop();
 }
+const anim = createAnim(map, () => still.matches);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function flyTo(center: [number, number], zoom: number) {
   const offset: [number, number] = document.body.dataset.tab === "item" ? [0, -innerHeight * 0.22] : [0, 0];
@@ -558,6 +569,13 @@ const player = createPlayer({
     return !$("card").hidden;
   },
   close: closeCard,
+  async view(e) {
+    const d = await load(e.l).then(() => details(e.l, e.i)).catch(() => undefined);
+    const route = d && routeOf(e.l, d, e.at);
+    if (!route) return { at: e.at, zoom: NEAR };
+    // Room for the names at both ends; on phones only the strip above the card is free, on wide screens the part between the panels.
+    return phone.matches ? frameRoute(route, innerWidth - 110, innerHeight * 0.44 - 185, 8.5) : frameRoute(route, innerWidth - 900, innerHeight - 330, 8.5);
+  },
   // On phones: to the middle of what the controls above and the card below leave free (style.css: the card takes 56%).
   lift: () => {
     if (!phone.matches) return 0;

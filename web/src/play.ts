@@ -48,6 +48,8 @@ export interface Stage {
   /** Opens the event's card; false when it could not be shown. */
   open(e: Stop): Promise<boolean>;
   close(): void;
+  /** Where to look for this event, and from how near. */
+  view(e: Stop): Promise<{ at: [number, number]; zoom: number }>;
   /** Pixels to move the event up, where the card covers the lower part of the map. */
   lift(): number;
   still(): boolean;
@@ -59,7 +61,7 @@ export interface Stage {
   none(): void;
 }
 const FAR = 1.9;
-const NEAR = 5.6;
+export const NEAR = 5.6;
 const SHOW_MS = 10_000;
 
 export function createPlayer(s: Stage) {
@@ -79,16 +81,16 @@ export function createPlayer(s: Stage) {
       s.map.once("moveend", end);
       go();
     });
-  async function fly(at: [number, number]) {
+  async function fly({ at, zoom }: { at: [number, number]; zoom: number }) {
     const { map } = s;
     const offset: [number, number] = [0, -s.lift()];
-    if (s.still()) return void map.jumpTo({ center: at, zoom: NEAR });
+    if (s.still()) return void map.jumpTo({ center: at, zoom });
     const me = run;
     if (map.getZoom() > FAR + 0.3) await move(() => map.easeTo({ zoom: FAR, duration: 1300 }), 1300);
     if (me !== run) return;
     await move(() => map.easeTo({ center: at, zoom: FAR, duration: 1700 }), 1700);
     if (me !== run) return;
-    await move(() => map.easeTo({ center: at, zoom: NEAR, offset, duration: 1900 }), 1900);
+    await move(() => map.easeTo({ center: at, zoom, offset, duration: 1900 }), 1900);
   }
   /** Counts only the time that is not paused. */
   const hold = (me: number) =>
@@ -125,7 +127,9 @@ export function createPlayer(s: Stage) {
         skip = false;
         s.close();
         tell({ on: true, k, of: list.length, hours, part: 0 });
-        await fly(list[k].at);
+        const view = await s.view(list[k]);
+        if (me !== run || stale) break;
+        await fly(view);
         if (me !== run || stale) break;
         if (!(await s.open(list[k]))) continue;
         shown++;

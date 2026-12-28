@@ -18,6 +18,7 @@ a{color:inherit;text-underline-offset:3px}
 input[type=search],select{background:var(--raise);border:1px solid var(--line);border-radius:6px;height:44px;padding:0 12px;width:100%;font-size:16px}
 input::placeholder{color:var(--soft);opacity:1}
 #map{position:fixed;inset:0;background:#05080b}
+#anim{position:absolute;inset:0;pointer-events:none}
 #map .maplibregl-ctrl-attrib{font:12px/20px var(--body);background-color:var(--panel);color:var(--soft);max-width:min(460px,calc(100vw - 24px))}
 #map .maplibregl-ctrl-attrib a{color:var(--soft)}
 #map .maplibregl-ctrl-attrib-button{filter:invert(.85)}

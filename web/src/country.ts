@@ -11,6 +11,8 @@ export interface Extras {
   jamming?: Jamming;
   stories: Story[];
   open(s: Story): void;
+  /** Decisions about this country, ready to show. */
+  decisions(c: string): Node[];
   /** Shows the country on the map, where it has a view of its own. */
   map?(c: string): (() => void) | undefined;
   /** Shows every number of a set for this country. */
@@ -39,6 +41,7 @@ export function countryPage(c: string, sets: EventSet[], today: string, x: Extra
   const show = x.map?.(c);
   const more = changes(c, [airspace, set("ships"), cyber].filter((s) => s.place === "country"), x.jamming, today);
   const war = c === "UA";
+  const decided = x.decisions(c);
   return [
     h("div", { class: "chips", role: "group", "aria-label": "Country" }, ...FOLLOWED.map((f) => h("button", { "data-k": `f${f}`, "aria-pressed": String(f === c), onclick: () => choose(f) }, nameOf(f)))),
     h("p", { class: "st-answer" }, lead(c, name, { airspace, sightings }, today)),
@@ -76,6 +79,9 @@ export function countryPage(c: string, sets: EventSet[], today: string, x: Extra
     near.length ? h("ol", { class: "st-list" }, ...near.map((s) => h("li", {}, h("time", {}, daysAgo(new Date(s.t * 60_000).toISOString().slice(0, 10), today)), h("button", { class: "row-link", onclick: () => x.open(s) }, s.title)))) : h("p", { class: "empty" }, `Nothing of high impact reported in ${name}.`),
     !war && h("h3", {}, "Latest drone and airspace reports"),
     !war && (listed.length ? h("ol", { class: "st-list" }, ...listed.slice(0, 6).map(({ e, sure }) => h("li", {}, h("time", {}, day(e.d)), h("span", {}, e.t, h("small", {}, h("i", { class: `sq ${sure === "Confirmed" ? "full" : ""}`, "aria-hidden": true }), sure, e.u && " · ", e.u && link(e.u, "Source")))))) : h("p", { class: "empty" }, "None.")),
+
+    decided.length > 0 && h("h3", {}, "Decisions"),
+    decided.length > 0 && h("ol", { class: "stories" }, ...decided),
 
     h("h3", {}, "What changed"),
     more.length ? h("ul", { class: "st-facts" }, ...more.map((t) => h("li", {}, t))) : h("p", { class: "empty" }, "Nothing that can be compared fairly yet."),

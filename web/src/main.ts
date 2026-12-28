@@ -7,7 +7,7 @@ import { routeOf } from "../../shared/routes.ts";
 import { fields, kind } from "../../shared/words.ts";
 import { asText, type Story } from "../../shared/brief.ts";
 import { h, link } from "./dom.ts";
-import { drawToday, placeOf, readStories, stories, storyByKey, storyOf, sureLine } from "./today.ts";
+import { decisionItem, decisions, drawToday, placeOf, readStories, stories, storyByKey, storyOf, sureLine } from "./today.ts";
 import { createAnim, frameRoute, sceneOf } from "./anim.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { bringNear, addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
@@ -112,6 +112,7 @@ function go(tab: string) {
   if (tab === "sources") drawSources();
   if (tab === "stats") drawStats({
     stories, open: openStory,
+    decisions: (c) => decisions.filter((x) => x.c.includes(c)).map((x) => decisionItem(x, { copy: (text) => copy(text, "Brief copied") })),
     map: (c) => { const p = PRESETS.find((x) => x.id === ({ DK: "baltic", PL: "poland", DE: "germany", UA: "ukraine" } as Record<string, string>)[c]); return p && (() => choosePreset(p)); },
   });
   if (tab === "today" || tab === "latest") $("dash").scrollTop = 0;
@@ -476,7 +477,7 @@ function openStory(s: Story) {
   go("map");
   show([s.refs[0]], 0, true, impactThen);
 }
-const today = () => drawToday({ open: openStory, play: playBrief });
+const today = () => drawToday({ open: openStory, play: playBrief, copy: (text) => copy(text, "Brief copied") });
 const anim = createAnim(map, () => still.matches);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function flyTo(center: [number, number], zoom: number) {

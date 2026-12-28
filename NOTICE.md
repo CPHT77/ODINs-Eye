@@ -17,6 +17,8 @@
 - **Airspace incursions** (`collector/history/airspace-violations.csv`) are compiled and shortened from Wikipedia's
   [Violations of non-combatant airspace during the Russo-Ukrainian war](https://en.wikipedia.org/wiki/Violations_of_non-combatant_airspace_during_the_Russo-Ukrainian_war_(2022%E2%80%93present))
   and that file is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), like its source.
+- **Air raid alerts** behind `collector/history/attack-nights.json`:
+  [Ukrainian air raid sirens dataset](https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset), MIT.
 - **Drone sightings** come from [DroneLedger](https://droneincidents.com/), CC BY 4.0.
 - **Satellite imagery:** [NASA Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) through NASA GIBS
   (public domain); [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus

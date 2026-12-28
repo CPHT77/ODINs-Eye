@@ -7,16 +7,17 @@
  * When in doubt, an item is elevated. The reason says what is special about this item, from its own data only.
  */
 export type Level = 0 | 1 | 2 | 3;
-export interface Impact { level: Level; why: string }
+export interface Impact { level: Level; why: string; /** What would show that it gets worse, or clearer. */ watch?: string }
 export const LEVELS = ["Other data", "Routine", "Elevated", "High"] as const;
 
 type Props = Record<string, any>;
+type Rating = Level | [level: Level, why: string, watch?: string];
 interface Rule {
   /** After this many days an item is routine. Without it the age does not count: the item is in force until it goes. */
   days?: number;
   /** A count, or an item whose time is that of the last reading or of its end: rated on the map, but nothing that just happened. */
   tally?: true;
-  rate(p: Props, x: Record<string, any>): Level | [Level, string];
+  rate(p: Props, x: Record<string, any>): Rating;
   why: string;
 }
 const val = (p: Props) => (typeof p.value === "number" ? p.value : 0);
@@ -28,7 +29,7 @@ const quake: Rule = {
   days: 3,
   rate: (p) => {
     const m = val(p) || Number(String(p.label ?? "").match(/M\s?(\d+(\.\d+)?)/)?.[1] ?? 0);
-    if (m >= 7) return [3, `Magnitude ${m} is a major earthquake. It can destroy buildings over a wide area, and at sea it can raise a tsunami.`];
+    if (m >= 7) return [3, `Magnitude ${m} is a major earthquake. It can destroy buildings over a wide area, and at sea it can raise a tsunami.`, "tsunami warnings, aftershocks and the first reports of damage."];
     if (m >= 6) return [2, `At magnitude ${m} an earthquake can badly damage buildings near the epicentre.`];
     // Hardly anybody feels smaller ones.
     return m >= 2.5 ? 1 : 0;
@@ -39,16 +40,25 @@ const quake: Rule = {
 // ---------- war news: only headlines, so the rule looks for what was hit, who was killed and with what ----------
 const NOT_AN_ATTACK = /protest|\briot|police|probe|recovery|condemn|\blying\b|settler|evacuat|clashes on front|funeral|sends .* politician|no strikes|\?$/i;
 const VIOLENT = /kill|dead|strike|struck|\bhits?\b|attack|explo|blast|ablaze|on fire|caught? fire|launch|mines?\b|missile|drone|shell|\bdowns?\b|downed|shot down/i;
-/** What an attack can concern, and why that is more than local news. */
-const TARGETS: [RegExp, string][] = [
-  [/nuclear|reactor/i, "A nuclear site is involved. Even without a leak, damage to its power or cooling is dangerous."],
-  [/power (station|plant|grid|line)|energy (infra|facilit|site)|without power|loses power|substation|electricity/i, "It hit the power supply. Homes, hospitals and industry depend on it, and large equipment takes months to replace."],
-  [/refiner|oil (terminal|depot|field)|gas (field|terminal|plant)|pipeline|fuel depot/i, "It hit oil or gas supply. That can move prices and leave both armies and civilians short of fuel."],
-  [/tanker|vessel|cargo ship|\bships?\b|\bport\b/i, "It hit shipping. Attacks like this raise insurance and freight costs and can make companies avoid the route."],
-  [/airport|air ?base|airfield/i, "An airport or air base is involved. That can stop flights and limit where aircraft can operate from."],
-  [/warship|navy ship|frigate|submarine|military base|headquarters|radar|air defen[cs]e system/i, "It hit military assets directly. Such losses are hard to replace and change what the other side can do."],
-  [/aerospace|(arms|weapons|drone|ammunition|defen[cs]e) (plant|factory|depot)/i, "It hit the arms industry. That can slow the supply of weapons for months."],
-  [/\bbridge\b|railway|data cent|undersea cable/i, "It concerns transport or communications that supplies and the public depend on."],
+/** What an attack can concern, why that is more than local news, and what to look for next. */
+const TARGETS: [RegExp, string, string][] = [
+  [/nuclear|reactor/i, "A nuclear site is involved. Even when no radiation escapes, damage to its power or cooling is dangerous, and staff may be unable to work safely.", "statements by the UN's nuclear agency (IAEA) and readings from radiation sensors nearby."],
+  [/power (station|plant|grid|line)|energy (infra|facilit|site)|without power|loses power|substation|electricity/i, "It hit the power supply. Hospitals, water works, railways and industry depend on it, and large transformers can take months to replace.", "how long the cuts last, and whether more power sites are hit in the next days."],
+  [/refiner|oil (terminal|depot|field)|gas (field|terminal|plant)|pipeline|fuel depot/i, "It hit oil or gas supply. That can raise prices, cut a state's income and leave both armed forces and civilians short of fuel.", "whether production or exports stop, and how oil and gas prices react."],
+  [/tanker|vessel|cargo ship|\bships?\b|\bport\b/i, "It hit shipping. Attacks like this raise insurance and freight costs, and when they repeat, shipping companies avoid the route and goods arrive later.", "new warnings to ships in the area, and whether traffic through the strait or port drops."],
+  [/airport|air ?base|airfield/i, "An airport or air base is involved. That can stop civil flights and limit where military aircraft can operate from.", "airspace closures and flights that are sent elsewhere."],
+  [/warship|navy ship|frigate|submarine|military base|headquarters|radar|air defen[cs]e system/i, "It hit military assets directly. Such losses are hard to replace, and a gap in radar or air defence opens the way for further attacks.", "satellite pictures that confirm the damage, and follow-up attacks in the same area."],
+  [/aerospace|(arms|weapons|drone|ammunition|defen[cs]e) (plant|factory|depot)/i, "It hit the arms industry. That can slow the supply of weapons for months, and shows that sites far from the front can be reached.", "how much of the plant is damaged, and whether similar plants are hit."],
+  [/\bbridge\b|railway|data cent|undersea cable/i, "It concerns transport or communications that both military supplies and the public depend on.", "how soon it is repaired, and whether traffic finds another way."],
+];
+/** Lasting facts about places where an attack has effects far away. */
+const PLACES: [RegExp, string][] = [
+  [/hormuz|khasab|fujairah|persian gulf|gulf of oman/i, "The Strait of Hormuz is the only way by sea out of the Persian Gulf, and there is no full replacement for the oil and gas that is shipped through it."],
+  [/bab el|red sea|gulf of aden|ras isa|hodeid/i, "The Red Sea is the short route between Europe and Asia. The way around Africa adds a week or more."],
+  [/ode[s]{1,2}a|black sea|sulina|izmail/i, "Ukraine's grain leaves mainly through the ports in this area, and mines and drones here also reach Romanian and Turkish waters."],
+  [/riyadh|jeddah|saudi/i, "Saudi Arabia is one of the world's largest oil exporters, so attacks on its cities and energy sites are felt in the oil market too."],
+  [/beirut|bekaa|lebanon/i, "Fighting here can spread to the whole border between Lebanon and Israel."],
+  [/kyiv/i, "Kyiv is the seat of government and among the best defended cities in Ukraine, so an attack that gets through says something about the state of its air defence."],
 ];
 const LEADER = /kill\w*[^.;]{0,60}\b(commander|chief|leader|general)\b|\b(commander|chief|leader|general)\b[^.;]{0,60}\bkilled/i;
 const DOWNED = /\b(downs?|downed|shoots? down|shot down)\b[^.;]{0,30}\b(jet|fighter|aircraft|helicopter|drone)/i;
@@ -58,24 +68,27 @@ function deaths(title: string): number {
   const m = title.match(/kill(?:s|ed|ing)?\s+(?:at least\s+|more than\s+)?(\d+|[a-z]+)\b/i) ?? title.match(/(\d+|\b[a-z]+)\s+(?:\w+\s+)?(?:killed|dead)\b/i);
   return m ? (Number(m[1]) || WORDS[m[1].toLowerCase()] || 0) : 0;
 }
-function warNews(p: Props, x: Record<string, any>): Level | [Level, string] {
+function warNews(p: Props, x: Record<string, any>): Rating {
   const title = String(p.title ?? "");
   if (/reports? in 3 days$/.test(p.label ?? "")) return [val(p) >= 10 ? 2 : 1, "Many unverified reports from one place within three days. They show where the pressure is, not what exactly happened."];
   if (NOT_AN_ATTACK.test(title) || !VIOLENT.test(title) || p.label === "claim" || p.label === "diplomacy") return 1;
-  const hit = TARGETS.find(([r]) => r.test(title))?.[1];
+  const hit = TARGETS.find(([r]) => r.test(title));
   const dead = deaths(title);
-  const said: string[] = [];
-  if (LEADER.test(title)) said.push("A senior figure was killed. That often brings retaliation, and it shows how far the attacker can see and reach.");
-  if (DOWNED.test(title)) said.push("An aircraft or drone was shot down. It shows that air defences are active here, and it can raise tension between the states involved.");
-  if (hit) said.push(hit);
-  if (/ballistic|hypersonic|cruise missile/i.test(title) || p.label === "missile") said.push("Missiles were used here. They reach far behind any front line, and stopping them uses up scarce air defence.");
-  if (dead >= 5) said.push(`The headline gives ${dead === 24 ? "dozens of" : dead} deaths, which makes this one of the heavier attacks.`);
-  if (!said.length && (x.reports ?? 0) >= 10) said.push(`${x.reports} news reports cover this attack, which puts it among the most reported of the past days.`);
+  /** Each with what to watch. */
+  const said: [string, string][] = [];
+  if (LEADER.test(title)) said.push(["A senior figure was killed. It shows that the attacker knew where to look, and it leaves a gap in the chain of command. Such killings often bring retaliation.", "threats of revenge, who takes over, and attacks in the next days."]);
+  if (DOWNED.test(title)) said.push(["An aircraft or drone was shot down. It shows that air defences are active here, and when it belongs to another state, it can pull that state further in.", "whether the owner confirms the loss, and how it answers."]);
+  if (hit) said.push([hit[1], hit[2]]);
+  if (/ballistic|hypersonic|cruise missile/i.test(title) || p.label === "missile") said.push(["Missiles were used. They reach far behind any front line and leave little time to warn people, and each one stopped uses up costly interceptors that are in short supply.", "how many were stopped, and whether attacks come in waves."]);
+  if (dead >= 5) said.push([`The headline gives ${dead === 24 ? "dozens of" : dead} deaths, which makes this one of the heavier attacks. Many deaths at once often change the political reaction, at home and abroad.`, "whether the number rises, and what governments and the UN say."]);
+  if (!said.length && (x.reports ?? 0) >= 10) said.push([`${x.reports} news reports cover this attack, which puts it among the most reported of its days. Attention on that scale tends to bring a political reaction.`, "how the parties explain it, and whether independent sources agree."]);
   const firm = /^(confirmed|marked confirmed)/.test(x.status ?? "");
   if (!said.length) return [2, "An attack in an ongoing war, without signs in the headline that it stands out."];
-  if (!firm) return [2, `${said[0]} It is not confirmed yet, so treat it as one side's claim.`];
-  return [3, said.slice(0, 2).join(" ")];
+  if (!firm) return [2, `${said[0][0]} It is not confirmed yet, so treat it as one side's claim.`, said[0][1]];
+  const place = PLACES.find(([r]) => r.test(`${x.place ?? ""} ${title}`))?.[1];
+  return [3, [said[0][0], place ?? said[1]?.[0]].filter(Boolean).join(" "), said[0][1]];
 }
+const place = (sea: unknown) => { const f = PLACES.find(([r]) => r.test(String(sea ?? "")))?.[1]; return f ? ` ${f}` : ""; };
 /** European countries outside the war in Ukraine. */
 const EUROPE = /^(denmark|norway|sweden|finland|iceland|estonia|latvia|lithuania|poland|germany|netherlands|belgium|luxembourg|france|united kingdom|ireland|spain|portugal|italy|switzerland|austria|czech|slovakia|hungary|slovenia|croatia|romania|bulgaria|moldova|greece|cyprus|malta|t[uü]rk)/i;
 
@@ -87,8 +100,14 @@ export const RULES: Record<string, Rule> = {
     rate: (p, x) => {
       const kind = String(x.latest_kind ?? "");
       if (EUROPE.test(x.country ?? "") && /conflict|airport|infrastructure|military|maritime/i.test(kind)) {
-        const what: Record<string, string> = { airport: "Drones at an airport stop flights within minutes.", infrastructure: "It concerns infrastructure, where a drone can map or damage a site.", military: "It concerns a military site, where even a small drone can gather intelligence.", maritime: "It happened at sea, where ports, ships and cables are hard to watch." };
-        return [3, `A drone incident in ${x.country}, outside the war zone. ${what[kind] ?? "It shows that the war's drones, or the response to them, reach into Europe."} Who was behind it may not be known yet.`];
+        const what: Record<string, string> = {
+          airport: "Drones at an airport stop flights within minutes, and they are cheap to send and hard to trace.",
+          infrastructure: "It concerns infrastructure, where a drone can map a site, test how it is guarded or damage it.",
+          military: "It concerns a military site, where even a small drone can photograph equipment and test how quickly guards react.",
+          maritime: "It happened at sea, where ports, ships and cables are hard to watch and a drone can be launched from a passing ship.",
+        };
+        const many = val(p) > 1 ? ` ${val(p)} reports come from this place in 90 days, so it is not a single case.` : "";
+        return [3, `A drone incident in ${x.country}, outside the war zone. ${what[kind] ?? "It shows that drones from the war, or the answer to them, reach further into Europe, where every case tests how a country decides to react."}${many}`, "who is found to be behind it, whether airspace is closed, and similar reports nearby in the next days."];
       }
       return [2, `${p.label ?? "Reports"} from this area in 90 days. A single report rarely says much here, but the number shows where drones are used most.`];
     },
@@ -102,13 +121,13 @@ export const RULES: Record<string, Rule> = {
   },
   "merchant-ship-attacks": {
     days: 14,
-    rate: (_, x) => [3, `A merchant ship was attacked in the ${x.sea ?? "area"}${/drone/i.test(x.weapon ?? "") ? " with drones" : ""}. Such attacks make shipping companies change routes and raise the cost of insurance and freight.`],
+    rate: (_, x) => [3, `A merchant ship was attacked in the ${x.sea ?? "area"}${/drone/i.test(x.weapon ?? "") ? " with drones" : ""}. Navies cannot protect every ship, so a few attacks are enough to raise insurance and freight costs and make companies choose another route.${place(x.sea)}`, "new warnings to ships, and whether other ships of the same type or flag are attacked."],
     why: "An earlier attack on a merchant ship. Clusters of them show which waters are dangerous.",
   },
   "gps-jamming": {
     days: 5,
     rate: (p, x) => {
-      if (val(p) >= 90 && (x.aircraft ?? 0) >= 50) return [3, `${Math.round(val(p))}% of the ${x.aircraft} aircraft that passed here in one day had poor GPS. Ships, drones and timing equipment in the area can be affected too.`];
+      if (val(p) >= 90 && (x.aircraft ?? 0) >= 50) return [3, `${Math.round(val(p))}% of the ${x.aircraft} aircraft that passed here in one day had poor GPS. That points to strong jamming from the ground. Crews can fly without GPS, but they lose a safety margin, and ships, drones and equipment that takes its time from GPS can be affected too.`, "whether the area grows or moves, and reports of diverted flights or ships with false positions."];
       return x.level === "high" ? 2 : 1;
     },
     why: "Some aircraft here report poor GPS. That points to jamming nearby, which also affects ships, drones and timing equipment.",
@@ -120,9 +139,9 @@ export const RULES: Record<string, Rule> = {
   },
   "navarea-military-warnings": {
     rate: (p, x) => {
-      if (says(p, /security threat|piracy/i)) return [3, `Ships are warned of a security incident in the ${x.sea ?? "area"}. Others nearby may be at risk from the same attacker.`];
-      if (says(p, /mines/i)) return [3, `Mines are reported in the ${x.sea ?? "area"}. One mine can close a shipping lane until the area has been swept.`];
-      if (says(p, /gnss/i)) return [3, `Satellite navigation is disturbed in the ${x.sea ?? "area"}. Ships there can show false positions, which raises the risk of collisions.`];
+      if (says(p, /security threat|piracy/i)) return [3, `Ships are warned of a security incident in the ${x.sea ?? "area"}. Others nearby may be at risk from the same attacker, so many will keep away or sail with their position signal off.${place(x.sea)}`, "more warnings from the same waters, and the name and flag of the ship."];
+      if (says(p, /mines/i)) return [3, `Mines are reported in the ${x.sea ?? "area"}. One mine can close a shipping lane, because nobody knows how many there are until the area has been swept. That can take weeks.${place(x.sea)}`, "whether minesweepers are sent, and whether ships change their route."];
+      if (says(p, /gnss/i)) return [3, `Satellite navigation is disturbed in the ${x.sea ?? "area"}. Ships there can show false positions, which raises the risk of collisions and hides what ships really do.${place(x.sea)}`, "ships that seem to jump or sail in circles on the map."];
       return /space debris|rocket launching/i.test(x.text ?? "") ? [1, "A planned rocket launch. Ships must keep out of the area where parts may fall."] : 2;
     },
     why: "An official warning that armed forces are using this sea area. Ships and aircraft must keep clear while it lasts.",
@@ -155,15 +174,15 @@ export const RULES: Record<string, Rule> = {
     rate: (p, x) => {
       if (/restored|fixed|planned/i.test(p.label ?? "")) return 1;
       if (/h without power$/.test(p.label ?? "")) {
-        const why = `Homes and firms here are without power for ${val(p)} hours today on average. Power is rationed because attacks have damaged the grid.`;
-        return val(p) >= 12 ? [3, why] : val(p) >= 6 ? [2, why] : 1;
+        const why = `Homes and firms here are without power for ${val(p)} hours today on average. Power is rationed because attacks have damaged the grid. In winter that also hits heating and water, and it slows industry and repairs.`;
+        return val(p) >= 12 ? [3, why, "new attacks on power sites, and whether the hours go up or down tomorrow."] : val(p) >= 6 ? [2, why] : 1;
       }
       const said = (p.label ?? "").match(/([\d.,]+) customers?/)?.[1];
       if (!said) return 1;
       const n = Number(said.replace(/[.,](?=\d{3}\b)/g, ""));
       const share = typeof x.percent_of_customers === "number" ? `, ${Math.round(x.percent_of_customers)}% of all customers here` : "";
       const why = `${count(n)} homes and firms are without power${share}.`;
-      if (n >= 100_000) return [3, `${why} At this size, phone networks, water supply and traffic are affected too.`];
+      if (n >= 100_000) return [3, `${why} At this size, phone networks, water supply and traffic are affected too, and restoring power can take days. The cause may be weather, a fault or an attack.`, "what the grid operator says about the cause, and how fast the number falls."];
       return n >= 25_000 ? [2, `${why} That is a serious outage, but usually a local one.`] : n >= 100 ? 1 : 0;
     },
     why: "A power cut of ordinary size. Most are repaired within hours.",
@@ -174,12 +193,12 @@ export const RULES: Record<string, Rule> = {
       const n = val(p);
       const [kind = "", sector = ""] = String(p.label ?? "").split(", ");
       const vital = /infrastructure|government|health|banking|payments|telecom/i.test(sector);
-      const where = sector.toLowerCase().replace("infrastructure", "critical infrastructure");
+      const where = sector.toLowerCase().replace("infrastructure", "critical infrastructure").replace(/^health$/, "health care");
       if (/reprimand/i.test(x.what_happened ?? "")) return [2, "News about an earlier attack, not a new one."];
-      if (/state/i.test(kind) && n >= 4) return [3, "A state is said to be behind this attack. Such attackers look for secrets or for a way in that they can use later."];
-      if (/disruption|ransom/i.test(kind) && n >= 4 && vital) return [3, `The attack stopped services in ${where}, not just stole data. People and firms that depend on them feel it at once.`];
-      if (sector === "Infrastructure" && n >= 4) return [3, "Critical infrastructure was hit. Even when only office systems are reached, the attacker may learn how the plant or network is run."];
-      if (n >= 5 && vital) return [3, `One of the largest recent attacks on ${where}. The list gives it its highest severity, 5 of 5.`];
+      if (/state/i.test(kind) && n >= 4) return [3, "A state is said to be behind this attack. Such attackers usually want secrets, or a hidden way in that they can use later in a crisis, so the real damage may not show at once.", "whether governments name the state, and whether other bodies find the same attacker."];
+      if (/disruption|ransom/i.test(kind) && n >= 4 && vital) return [3, `The attack disrupted services in ${where} and did not only steal data. People and firms that depend on them feel it at once, and bringing systems back safely often takes weeks.`, "how long services stay down, and whether partners and suppliers are affected."];
+      if (sector === "Infrastructure" && n >= 4) return [3, "Critical infrastructure was hit. Even when only office systems are reached, the attacker may learn how the plant or network is run, and that can prepare a later attack on operations.", "whether operations were touched, and whether others in the same sector report attacks."];
+      if (n >= 5 && vital) return [3, `One of the largest recent attacks on ${where}. The list gives it its highest severity, 5 of 5. Stolen data on this scale can be used for years, for fraud and to put pressure on people.`, "how many people are affected, and whether the data is sold or published."];
       return [2, `A large attack on ${where || "an organisation"}, mainly about data as far as reported.`];
     },
     why: "An earlier large cyber attack. Together they show which countries and sectors are being targeted.",
@@ -191,7 +210,7 @@ export const RULES: Record<string, Rule> = {
   },
   "internet-disruptions": {
     days: 2,
-    rate: (_, x) => (/critical|major|severe|outage/i.test(x.tier ?? "") ? [3, `A large part of the internet in ${x.country ?? "this country"} is down. That can be a cable fault, a power cut or a deliberate shutdown, and it cuts off news and payments.`] : x.tier === "anomaly" ? 2 : 1),
+    rate: (_, x) => (/critical|major|severe|outage/i.test(x.tier ?? "") ? [3, `A large part of the internet in ${x.country ?? "this country"} is down. That can be a cable fault, a power cut or a deliberate shutdown, and it cuts off news, payments and emergency calls over the internet.`, "whether neighbouring countries are affected, which points to a cable, or only this one."] : x.tier === "anomaly" ? 2 : 1),
     why: "Signals show trouble with the country's internet. Causes range from cable faults and power cuts to deliberate shutdowns.",
   },
   "submarine-cable-faults": {
@@ -265,9 +284,11 @@ export function impact(layer: string, p: Props, now = Date.now()): Impact {
   const rule = RULES[layer];
   if (!rule) return { level: 0, why: "" };
   const got = rule.rate(p, p.extra ?? {});
-  let [level, why] = Array.isArray(got) ? got : ([got, rule.why] as const);
+  const [level, why = rule.why, watch] = Array.isArray(got) ? got : [got];
   const t = Date.parse(p.time ?? "");
   // Without a time, or when it is long ago, nobody can say that it matters today.
-  if (rule.days && level > 1 && !(now - t <= rule.days * DAY)) [level, why] = [1, rule.why];
-  return { level, why };
+  if (rule.days && level > 1 && !(now - t <= rule.days * DAY)) return { level: 1, why: rule.why };
+  return { level, why, watch };
 }
+/** How much an item mattered when it happened. */
+export const impactThen = (layer: string, p: Props): Impact => impact(layer, p, Date.parse(p.time ?? "") || undefined);

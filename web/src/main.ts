@@ -2,7 +2,7 @@ import "@fontsource-variable/familjen-grotesk/wght.css";
 import "@fontsource-variable/schibsted-grotesk/wght.css";
 import "./style.css";
 import type { Theme } from "../../collector/lib/themes.ts";
-import { impact, LEVELS } from "../../shared/impact.ts";
+import { impact, impactThen, LEVELS } from "../../shared/impact.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
 import { createPlayer, type Event as Playable, pickRound } from "./play.ts";
@@ -177,9 +177,11 @@ async function only(ids: string[]) {
 const presetIds = (p: Preset) =>
   layers.filter((l) => (p.layers ? p.layers.includes(l.id) : p.themes ? p.themes.includes(l.theme) : true)).map((l) => l.id);
 
+/** The view picked last. It keeps its area while single layers are switched. */
+let chosen: Preset | undefined;
 function drawLayers() {
   $("presets").replaceChildren(
-    ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => { closeCard(); go("map"); if (p.box) goTo(p.box); only(presetIds(p)); } }, p.name)),
+    ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => { chosen = p; closeCard(); go("map"); if (p.box) goTo(p.box); only(presetIds(p)); } }, p.name)),
   );
   const open = new Set([...$("themes").querySelectorAll("details[open]")].map((d) => (d as HTMLElement).dataset.theme));
   $("themes").replaceChildren(
@@ -367,7 +369,7 @@ function closeCard() {
   (map.getSource("picked") as any)?.setData({ type: "FeatureCollection", features: [] });
   if (document.body.dataset.tab === "item") go("map");
 }
-async function show(list: Hit[], k: number, fly = false) {
+async function show(list: Hit[], k: number, fly = false, rate = impact as typeof impactThen) {
   // What is on screen still counts by the old numbers.
   if (swapping) return;
   hits = list;
@@ -391,7 +393,7 @@ async function show(list: Hit[], k: number, fly = false) {
   const feed = FEEDS.find((f) => f.id === id);
   const url = web(d.url);
   const img = web(d.image);
-  const { level, why } = impact(id, d);
+  const { level, why, watch } = rate(id, d);
   const pic = h("div");
   const card = $("card");
   card.replaceChildren(h("div", {},
@@ -405,7 +407,7 @@ async function show(list: Hit[], k: number, fly = false) {
     h("p", { class: "of" }, h("span", { class: "dot", color: THEMES[layer.theme].color }), layer.name),
     h("h3", {}, String(d.title ?? layer.name)),
     (d.label ?? d.value) !== undefined && h("p", { class: "val" }, String(d.label ?? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}`)),
-    level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`), h("p", {}, h("b", {}, "Why it matters: "), why)),
+    level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`), h("p", {}, h("b", {}, "Why it matters: "), why), watch && h("p", {}, h("b", {}, "What to watch: "), watch)),
     h("dl", {},
       ...[
         ["Time", d.time && !Number.isNaN(Date.parse(d.time)) ? `${new Date(d.time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} (${ago(Date.parse(d.time))})` : undefined],
@@ -537,6 +539,7 @@ $("share").addEventListener("click", async () => {
 });
 
 // ---------- play ----------
+const span = (h: number) => (h === 1 ? "hour" : h <= 24 ? `${h} hours` : `${h / 24} days`);
 const player = createPlayer({
   map,
   round: () => {
@@ -544,18 +547,21 @@ const player = createPlayer({
       const d = loaded.get(f.id)!;
       return d.time.map((t, i) => ({ l: f.id, i, t, p: d.level[i], at: [d.lon[i], d.lat[i]] as [number, number] }));
     });
-    return pickRound([...live, ...events]);
+    // Only what the selected view shows: its layers, its region and its time frame.
+    const [w, s, e, n] = chosen?.area ?? [-180, -90, 180, 90];
+    return pickRound([...live, ...events].filter((x) => active.has(x.l) && x.at[0] >= w && x.at[0] <= e && x.at[1] >= s && x.at[1] <= n), hours);
   },
   async open(e) {
-    await show([{ l: e.l, i: e.i }], 0);
+    // An event of last week is shown with the impact it had then.
+    await show([{ l: e.l, i: e.i }], 0, false, impactThen);
     return !$("card").hidden;
   },
   close: closeCard,
-  // On phones: to the middle of what the controls above and the card below leave free (style.css: the card takes half).
+  // On phones: to the middle of what the controls above and the card below leave free (style.css: the card takes 56%).
   lift: () => {
     if (!phone.matches) return 0;
     const m = $("map").getBoundingClientRect();
-    return (m.top + m.bottom) / 2 - ($("player").getBoundingClientRect().bottom + $("tabs").getBoundingClientRect().top - innerHeight * 0.5) / 2;
+    return (m.top + m.bottom) / 2 - ($("player").getBoundingClientRect().bottom + $("tabs").getBoundingClientRect().top - innerHeight * 0.56) / 2;
   },
   still: () => still.matches,
   tell(s) {
@@ -563,11 +569,13 @@ const player = createPlayer({
     $("player").hidden = !s.on;
     if (!s.on) return;
     $("play-at").textContent = `${s.k + 1} of ${s.of}`;
-    $("play-what").textContent = `High impact, past ${s.hours === 1 ? "hour" : s.hours === 72 ? "3 days" : `${s.hours} hours`}`;
-    $("play-pause").textContent = s.paused ? "Resume" : "Pause";
+    $("play-what").textContent = `past ${span(s.hours)}`;
+    $("player").classList.toggle("paused", s.paused);
+    $("play-pause").setAttribute("aria-label", s.paused ? "Resume" : "Pause");
     $("play-part").style.width = `${s.part * 100}%`;
   },
-  none: () => toast("No high-impact events in the past 3 days"),
+  more: (played, of) => toast(`Playing ${played} of ${of} events`),
+  none: () => toast(active.size ? `No high-impact events in this view in the past ${span(hours || 720)}` : "No layers are on. Choose a view first."),
 });
 $("play").addEventListener("click", () => { openBases(false); openImpact(false); go("map"); player.start(); });
 $("play-pause").addEventListener("click", () => player.pause());
@@ -597,6 +605,7 @@ if (cat) {
   setHours(WINDOWS.some(([n]) => n === first.h) ? first.h! : 0);
   setLeast(SHOWN.some(([n]) => n === first.p) ? first.p! : 0);
   const wanted = first.on ?? presetIds(PRESETS[0]);
+  chosen = PRESETS.find((p) => p.id !== "none" && presetIds(p).length === wanted.length && presetIds(p).every((id) => wanted.includes(id)));
   addBase(map, base).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
   readRecent().then(() => { drawBrief(); drawLatest(); });
   await setOn(wanted, true);

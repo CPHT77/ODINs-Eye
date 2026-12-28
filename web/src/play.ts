@@ -2,36 +2,44 @@
 import type * as maplibregl from "maplibre-gl";
 
 export interface Event { l: string; i: number; t: number; p: number; at: [number, number] }
-export interface Round { list: Event[]; hours: number }
+/** `of` counts the events that would qualify, `list` holds those that are played. */
+export interface Round { list: Event[]; hours: number; of: number }
 
-/** Hours, tried in turn until there is enough to see. */
-const WINDOWS = [1, 6, 24, 72];
+/** Hours, tried in turn until there is enough to see, when the visitor has not chosen a time frame. */
+const WINDOWS = [1, 6, 24, 72, 168, 720];
 const ENOUGH = 5;
-const PER_LAYER = 6;
-const MOST = 15;
+const MOST = 25;
+/** Jamming is measured in squares of half a degree: neighbours are one and the same. */
+const APART: Record<string, number> = { "gps-jamming": 4 };
 
-/** The events to play: the past hour's, or those of a longer window when the hour was quiet. High impact only. */
-export function pickRound(all: Event[], now = Date.now()): Round {
-  const minute = now / 60_000;
-  const good = all.filter((e) => e.p === 3 && e.t <= minute).sort((a, b) => b.t - a.t);
-  let round: Round = { list: [], hours: WINDOWS[0] };
-  for (const hours of WINDOWS) {
-    const perLayer = new Map<string, number>();
-    const list: Event[] = [];
-    for (const e of good) {
-      // Midnight or noon sharp is a date without a time of day: fine for "the past day", a false claim for "the past hour".
-      if (e.t <= minute - hours * 60 || (hours < 24 && e.t % 720 === 0)) continue;
-      const n = perLayer.get(e.l) ?? 0;
-      if (n >= PER_LAYER || list.length >= MOST) continue;
-      // Ten headlines on one attack are one stop, and so is an attack that two sources list.
-      if (list.some((o) => Math.hypot(o.at[0] - e.at[0], o.at[1] - e.at[1]) < 0.7)) continue;
-      perLayer.set(e.l, n + 1);
-      list.push(e);
+/** The high-impact events of the past `hours`, one per place; without `hours`, of the shortest window with enough. */
+export function pickRound(all: Event[], hours = 0, now = Date.now()): Round {
+  if (!hours) {
+    let round = pickRound(all, WINDOWS[0], now);
+    for (const w of WINDOWS.slice(1)) {
+      if (round.list.length >= ENOUGH) break;
+      const longer = pickRound(all, w, now);
+      // Looking further back for nothing would only make the window sound longer than what is shown.
+      if (longer.list.length > round.list.length) round = longer;
     }
-    round = { list, hours };
-    if (list.length >= ENOUGH) break;
+    return round;
   }
-  return round;
+  const minute = now / 60_000;
+  const stops: Event[] = [];
+  for (const e of all.filter((e) => e.p === 3 && e.t <= minute && e.t > minute - hours * 60).sort((a, b) => b.t - a.t)) {
+    // Midnight or noon sharp is a date without a time of day: fine for "the past day", a false claim for "the past hour".
+    if (hours < 24 && e.t % 720 === 0) continue;
+    // Ten headlines on one attack are one stop. In a long window, a place that is hit again comes back.
+    const same = stops.some((o) => Math.abs(o.t - e.t) < Math.max(hours * 20, 1440) && Math.hypot(o.at[0] - e.at[0], o.at[1] - e.at[1]) < (o.l === e.l ? (APART[e.l] ?? 0.7) : 0.7));
+    if (!same) stops.push(e);
+  }
+  // Each layer gives its newest in turn, so that the war news does not crowd out the rest.
+  const perLayer = new Map<string, Event[]>();
+  for (const e of stops) perLayer.set(e.l, [...(perLayer.get(e.l) ?? []), e]);
+  const list: Event[] = [];
+  for (let k = 0; list.length < Math.min(MOST, stops.length); k++)
+    for (const l of perLayer.values()) if (l[k] && list.length < MOST) list.push(l[k]);
+  return { list: list.sort((a, b) => b.t - a.t), hours, of: stops.length };
 }
 
 export interface Stage {
@@ -44,11 +52,13 @@ export interface Stage {
   lift(): number;
   still(): boolean;
   tell(s: { on: boolean; paused: boolean; k: number; of: number; hours: number; part: number }): void;
+  /** Says that a round is cut short. */
+  more(played: number, of: number): void;
   none(): void;
 }
 const FAR = 1.9;
 const NEAR = 5.6;
-const SHOW_MS = 8000;
+const SHOW_MS = 10_000;
 
 export function createPlayer(s: Stage) {
   /** Goes up with every start and stop, so that an older run ends itself. */
@@ -102,11 +112,12 @@ export function createPlayer(s: Stage) {
     home = { center: s.map.getCenter(), zoom: s.map.getZoom() };
     while (me === run) {
       stale = false;
-      const { list, hours } = s.round();
+      const { list, hours, of } = s.round();
       if (!list.length) {
         stop();
         return s.none();
       }
+      if (of > list.length) s.more(list.length, of);
       let shown = 0;
       for (let k = 0; k < list.length && me === run && !stale; k++) {
         skip = false;

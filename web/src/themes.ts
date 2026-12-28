@@ -25,12 +25,15 @@ export interface Preset {
   themes?: Theme[];
   /** Where the map goes: west, south, east, north. Without it the map stays where it is. */
   box?: [number, number, number, number];
+  /** Play stays inside this area, for a view that is about a region: west, south, east, north. */
+  area?: [number, number, number, number];
 }
 export const PRESETS: Preset[] = [
   {
     id: "baltic",
     name: "Baltic picture",
     box: [5, 53.8, 30, 65],
+    area: [3, 53, 31, 72],
     layers: [
       "gps-jamming", "drone-incidents", "drone-incidents-earlier", "ship-positions", "danish-waters-ships", "shadow-fleet",
       "navigation-warnings", "navarea-military-warnings", "subsea-pipelines", "subsea-cables", "offshore-wind-farms",
@@ -69,6 +72,7 @@ export const PRESETS: Preset[] = [
     id: "ukraine",
     name: "Ukraine",
     box: [22, 44, 41, 53],
+    area: [22, 43, 60, 60],
     layers: ["ukraine-war", "conflict-events", "ukraine-air-raid-alerts", "russian-equipment-losses", "drone-incidents", "power-outages"],
   },
   {

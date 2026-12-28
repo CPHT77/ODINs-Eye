@@ -108,11 +108,15 @@ h1 svg{width:32px;height:32px;flex:none}
 .mark.hi::before{width:13px;height:13px;outline:3px solid var(--ink);box-shadow:0 0 9px 7px #f0503aaa;background:#f0503a}
 .dot.hi{outline:2px solid var(--ink)}
 .why{background:var(--raise);border-radius:8px;padding:8px 12px 10px;margin:10px 0;font-size:15px;line-height:1.45}
+.why p+p{margin-top:6px}
 .why strong{display:flex;align-items:center;gap:8px;margin-inline-start:-6px}
-#player{position:fixed;z-index:5;left:50%;bottom:calc(88px + var(--b));transform:translateX(-50%);display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;overflow:hidden;width:max-content;max-width:min(540px,calc(100vw - 24px))}
-#player[hidden]{display:none}#player p{font-size:14px;color:var(--soft)}#player p strong{color:var(--ink);margin-inline-end:6px}
-#player div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#player button{border:1px solid var(--line);border-radius:6px;height:42px;padding:0 16px;text-align:center}#player button:hover{background:var(--raise)}
-#play-part{position:absolute;left:0;bottom:0;height:4px;background:var(--ink)}
+/* A slim bar: the events are what counts. The buttons are small to look at, but 44px high to hit. */
+#player{position:fixed;z-index:5;left:50%;bottom:calc(100px + var(--b));transform:translateX(-50%);display:flex;align-items:center;height:36px;padding-inline:14px 4px;background:color-mix(in srgb,var(--panel) 78%,transparent);border-radius:18px;white-space:nowrap}
+#player[hidden]{display:none}#player p{font-size:13px;color:var(--soft);margin-inline-end:6px}#player p strong{color:var(--ink);font-weight:600;margin-inline-end:4px}
+#player button{display:grid;place-items:center;width:36px;height:44px;opacity:.8}#player button:hover{opacity:1}
+#player svg{width:16px;height:16px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#play-pause svg+svg,#player.paused #play-pause svg{display:none}#player.paused #play-pause svg+svg{display:block}
+#play-part{position:absolute;left:14px;bottom:3px;height:2px;border-radius:1px;background:var(--ink);opacity:.6;max-width:calc(100% - 28px)}
 .playing #time{display:none}
 #sources{z-index:6;inset:0;padding:24px max(24px,calc(50vw - 560px))}
 #sources-summary{color:var(--soft);margin-bottom:14px;max-width:70ch}
@@ -149,8 +153,10 @@ h1 svg{width:32px;height:32px;flex:none}
   #mapbtns #impact-open{display:block;font-size:13px}#impact{display:none;left:auto;right:74px;top:calc(var(--head-h,112px) + 60px)}#impact.open{display:grid}
   #impact button{min-height:44px}
   /* While playing, the controls sit above the map and the card below it. */
-  #player{bottom:auto;top:calc(var(--t) + 8px);width:calc(100vw - 24px);padding:8px 12px 12px}.playing #mapbtns,.playing #top{display:none}
-  .playing[data-tab=item] #dash{max-height:50%}
+  #player{bottom:auto;top:calc(var(--t) + 8px)}.playing #mapbtns,.playing #top{display:none}
+  /* Room for the whole reason without scrolling: Stop is in the bar, so the card needs no Close. */
+  .playing[data-tab=item] #dash{max-height:56%;padding:10px 14px}.playing #card .bar{display:none}
+  .playing #card h3{font-size:18px;line-height:1.25}.playing #card .val{font-size:14px;font-weight:500;margin:2px 0}.playing #card .why{font-size:14px;line-height:1.38;margin:6px 0;padding:6px 10px 8px}
   #toast{bottom:180px}
   #map{top:var(--head-h,112px);bottom:calc(55px + var(--b))}
 }

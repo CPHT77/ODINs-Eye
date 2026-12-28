@@ -4,7 +4,7 @@
  *   m/<id>.<v>.json where a layer's items are (compact, see shared/mapdata.ts) plus `t`, their times in minutes
  *   d/<id>-<n>.<v>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
  *   recent.<v>.json the newest items of every layer, for the "Latest" feed
- *   events.<v>.json the high-impact events of the past three days, for Play
+ *   events.<v>.json what had a high impact when it happened, past 30 days, for Play
  *   baltic.<v>.json the short summary on top of the dashboard in the Baltic picture
  *   <v> is a hash of the content: items are found by number, so files of two refreshes must never mix.
  *   base.json       coastlines and borders, so the map works offline
@@ -18,7 +18,7 @@ import { GROUPS } from "../collector/lib/groups.ts";
 import type { Manifest } from "../collector/lib/manifest.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
-import { impact, RULES } from "../shared/impact.ts";
+import { impact, impactThen, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, encodeLayer, type Feature, spotOf } from "../shared/mapdata.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -26,6 +26,7 @@ const DATA = process.env.DATA_DIR ?? join(ROOT, "data");
 const OUT = process.env.OUT_DIR ?? join(ROOT, "web", "public", "data");
 const RECENT_PER_LAYER = 15;
 const RECENT_DAYS = 14;
+const EVENT_DAYS = 30;
 
 const read = (f: string) => JSON.parse(readFileSync(f, "utf8"));
 const write = (name: string, body: unknown) => writeFileSync(join(OUT, name), JSON.stringify(body));
@@ -58,7 +59,9 @@ for (const layer of layers) {
   layer.theme = theme;
   // Items below the least impact are left out; the others move up, and `fresh` points at them by number.
   const rated = all.features.map((f) => impact(layer.id, f.properties ?? {}, now).level);
-  const kept = rated.flatMap((level, i) => (level >= least ? [i] : []));
+  // What mattered enough when it happened stays for as long as the longest time window of the map.
+  const lately = (f: Feature) => now - Date.parse(f.properties?.time ?? "") <= EVENT_DAYS * 86_400_000;
+  const kept = rated.flatMap((level, i) => (level >= least || (lately(all.features[i]) && impactThen(layer.id, all.features[i].properties ?? {}).level >= least) ? [i] : []));
   const isFresh = new Set(all.fresh);
   const features = kept.map((i) => all.features[i]);
   const size = kept.map((i) => all.size[i]);
@@ -83,10 +86,10 @@ for (const layer of layers) {
   // What Play can go through.
   if (!RULES[layer.id]?.tally) events.push(
     ...times
-      .map((t, i) => ({ l: layer.id, i, t, p: levels[i], at: spotOf(map, i) }))
-      .filter((e) => e.at && e.p === 3 && e.t > now / 60_000 - 3 * 1440 && e.t <= now / 60_000)
+      .map((t, i) => ({ l: layer.id, i, t, p: impactThen(layer.id, features[i].properties ?? {}).level, at: spotOf(map, i) }))
+      .filter((e) => e.at && e.p === 3 && e.t > now / 60_000 - EVENT_DAYS * 1440 && e.t <= now / 60_000)
       .sort((a, b) => b.t - a.t)
-      .slice(0, 60),
+      .slice(0, 400),
   );
   layer.v = hash([file, details]);
   write(`m/${layer.id}.${layer.v}.json`, file);

@@ -63,12 +63,23 @@ describe("impact", () => {
   });
   it("plays high-impact events only, one per place, and looks further back when it was quiet", () => {
     const at = (l: string, ago: number, p = 3, x = ago) => ({ l, i: 0, t: now / 60_000 - ago, p, at: [x, 0] as [number, number] });
-    expect(pickRound([at("a", 5), at("b", 20), at("c", 30), at("d", 40), at("e", 50), at("f", 90)], now)).toMatchObject({ hours: 1, list: [{ l: "a" }, { l: "b" }, { l: "c" }, { l: "d" }, { l: "e" }] });
-    expect(pickRound([at("a", 5), at("b", 100), at("c", 200), at("d", 210), at("e", 220)], now).hours).toBe(6);
-    expect(pickRound([at("a", 5, 2), at("b", 9, 1)], now).list).toEqual([]);
-    expect(pickRound([at("a", 5, 3, 10), at("a", 7, 3, 10), at("b", 9, 3, 10.2)], now).list).toHaveLength(1);
+    expect(pickRound([at("a", 5), at("b", 20), at("c", 30), at("d", 40), at("e", 50), at("f", 90)], 0, now)).toMatchObject({ hours: 1, list: [{ l: "a" }, { l: "b" }, { l: "c" }, { l: "d" }, { l: "e" }] });
+    expect(pickRound([at("a", 5), at("b", 100), at("c", 200), at("d", 210), at("e", 220)], 0, now).hours).toBe(6);
+    expect(pickRound([at("a", 5, 2), at("b", 9, 1)], 0, now).list).toEqual([]);
+    expect(pickRound([at("a", 5, 3, 10), at("a", 7, 3, 10), at("b", 9, 3, 10.2)], 0, now).list).toHaveLength(1);
     // A date without a time of day is not "the past hours": this one is from midnight, 12 hours ago.
-    expect(pickRound([at("a", 720), at("b", 30), at("c", 40), at("d", 50), at("e", 60)], now).hours).toBe(24);
+    expect(pickRound([at("a", 720), at("b", 30), at("c", 40), at("d", 50), at("e", 60)], 0, now).hours).toBe(24);
+  });
+  it("plays the chosen time frame, with every layer in it", () => {
+    const at = (l: string, days: number, x: number) => ({ l, i: 0, t: now / 60_000 - days * 1440, p: 3, at: [x, 0] as [number, number] });
+    expect(pickRound([at("a", 0.02, 1), at("b", 3, 5), at("c", 9, 9)], 168, now)).toMatchObject({ hours: 168, of: 2, list: [{ l: "a" }, { l: "b" }] });
+    // The same place again, days later, is a new stop.
+    expect(pickRound([at("a", 1, 1), at("a", 1.5, 1), at("a", 6, 1)], 168, now).list).toHaveLength(2);
+    const war = Array.from({ length: 40 }, (_, k) => at("war", 1 + k / 100, k * 2));
+    const both = pickRound([...war, at("cyber", 6, 200)], 168, now);
+    expect(both).toMatchObject({ of: 41 });
+    expect(both.list).toHaveLength(25);
+    expect(both.list.at(-1)!.l).toBe("cyber");
   });
 });
 
@@ -126,7 +137,10 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
   it("leaves out what matters less than the layer asks for", () => {
     for (const l of layers) {
       const { least } = FOCUS[l.id];
-      if (least && l.count) expect(Math.min(...read(`m/${l.id}.${l.v}.json`).p), l.id).toBeGreaterThanOrEqual(least);
+      if (!least || !l.count) continue;
+      const m = read(`m/${l.id}.${l.v}.json`);
+      // Only what mattered when it happened, at most 30 days ago, may have become routine since.
+      m.p.forEach((level: number, i: number) => { if (level < least) expect(m.t[i], l.id).toBeGreaterThan(Date.now() / 60_000 - 32 * 1440); });
     }
   });
   it("has impact rules for layers that exist", () => {

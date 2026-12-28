@@ -32,6 +32,8 @@
 <aside id="layers" class="panel" aria-label="Layers">
   <p class="summary" id="on-summary"></p>
   <div class="acts" id="layer-sets"></div>
+  <button class="plain wide" id="feeds-open">Add data feeds</button>
+  <div id="mine"></div>
   <div id="themes"></div>
 </aside>
 
@@ -56,6 +58,7 @@
   <h2>More</h2>
   <button data-go="latest"><b>Latest reports</b><span>Everything new in the selected view, and how fresh the data is</span></button>
   <button data-go="layers"><b>Layers</b><span>Choose what the map shows</span></button>
+  <button data-go="feeds"><b>Add data feeds</b><span>Satellites, weather, travel warnings and hundreds more, off until you pick them</span></button>
   <button data-go="sources"><b>Sources</b><span>Where the data comes from, whether it works, and its terms</span></button>
   <p class="prov">Public sources only. "Why it matters" is an assessment, not a fact. Texts marked as automatic come from fixed rules and have not been checked by hand.</p>
 </section>
@@ -68,6 +71,15 @@
     <select id="sources-status" aria-label="Status"><option value="">Every status</option><option value="ok">Working</option><option value="held">Held back</option><option value="empty">Nothing to report</option><option value="error">Failing</option></select>
   </div>
   <div id="sources-list"></div>
+</section>
+
+<section id="feeds" class="panel" aria-label="Add data feeds" hidden>
+  <div class="bar"><h2>Add data feeds</h2><button id="feeds-close" class="plain">Close</button></div>
+  <p id="feeds-about"></p>
+  <input id="feeds-find" type="search" placeholder="Search feeds" aria-label="Search feeds">
+  <div class="chips" id="feeds-themes" role="group" aria-label="Subject"></div>
+  <p class="summary" id="feeds-count" role="status"></p>
+  <div id="feeds-list"></div>
 </section>
 
 <section id="stats" class="panel" aria-label="Countries" hidden>

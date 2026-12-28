@@ -1,7 +1,9 @@
 /**
- * Runs every source that shared/focus.ts asks for, writes data/<id>.geojson and data/manifest.json.
+ * Runs every source that shared/focus.ts asks for, writes data/<id>.geojson and data/manifest.json. With --extra it
+ * runs all the others instead, the feeds a visitor can add, and writes them to data/extra.
  *
  *   npm run collect                 # all sources in focus
+ *   npm run collect -- --extra      # the feeds a visitor can add
  *   npm run collect -- --only a,b   # just these ids (merged into the existing manifest)
  *   npm run collect -- --new        # just the sources the manifest does not know yet (combines with --only)
  */
@@ -20,7 +22,8 @@ import { githubGraphQL, type Reads, upstreamDates } from "./lib/upstream.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCES_DIR = join(ROOT, "collector", "sources");
-const DATA_DIR = join(ROOT, "data");
+const EXTRA = process.argv.includes("--extra");
+const DATA_DIR = join(ROOT, "data", ...(EXTRA ? ["extra"] : []));
 const CONCURRENCY = 8;
 /** Above the worst case of one request with its retries (3 × 60 s plus backoff), so a real error is reported. */
 const SOURCE_TIMEOUT_MS = 240_000;
@@ -157,7 +160,8 @@ function previousFeatures(file: string): GeoFeature[] | undefined {
 }
 
 async function main() {
-  const wanted = inFocus(GROUPS);
+  const focus = inFocus(GROUPS);
+  const wanted = (id: string) => focus(id) !== EXTRA;
   const args = process.argv.slice(2);
 
   mkdirSync(DATA_DIR, { recursive: true });

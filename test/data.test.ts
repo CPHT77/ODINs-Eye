@@ -12,6 +12,7 @@ import { firstCountry, headline, major } from "../collector/sources/major-cyber-
 import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
+import { boxOf, isAlive } from "../shared/feeds.ts";
 import { FEEDS } from "../web/src/live.ts";
 import { routeOf } from "../shared/routes.ts";
 import { incidents, stories } from "../shared/stories.ts";
@@ -256,6 +257,31 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
   it("offers views made of layers that exist", () => {
     const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);
     expect(PRESETS.flatMap((p) => p.layers ?? []).filter((id) => !known.has(id))).toEqual([]);
+  });
+});
+
+describe("feeds to add", () => {
+  const now = Date.parse("2026-12-28");
+  const s = { count: 5, status: "ok" as const, upstreamAt: "2026-12-20T00:00:00Z" };
+  it("leaves out what has stopped or is empty", () => {
+    expect(isAlive(s, now)).toBe(true);
+    expect(isAlive({ ...s, count: 0 }, now)).toBe(false);
+    expect(isAlive({ ...s, status: "empty" }, now)).toBe(false);
+    expect(isAlive({ ...s, status: "error", failingSince: "2026-12-27T12:00:00Z" }, now)).toBe(true);
+    expect(isAlive({ ...s, status: "error", failingSince: "2026-12-20T12:00:00Z" }, now)).toBe(false);
+    expect(isAlive({ ...s, upstreamAt: "2026-08-01T00:00:00Z" }, now)).toBe(false);
+    expect(isAlive({ ...s, upstreamAt: "2025-08-01T00:00:00Z", cadence: "static" }, now)).toBe(true);
+  });
+  it("frames where most of a feed lies", () => {
+    const f = (x: number, y: number) => ({ type: "Feature" as const, geometry: { type: "Point", coordinates: [x, y] }, properties: {} });
+    expect(boxOf([...Array.from({ length: 99 }, (_, i) => f(10 + i / 100, 55)), f(-120, 10)])![0]).toBeGreaterThan(9);
+    expect(boxOf([])).toBeUndefined();
+  });
+  // Needs `npm run feeds`.
+  it.runIf(existsSync(join(DATA, "feeds.json")))("never shares an id with a layer of the site", () => {
+    const ids = read("feeds.json").feeds.map((x: any) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.filter((id: string) => FOCUS[id])).toEqual([]);
   });
 });
 

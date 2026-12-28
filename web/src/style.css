@@ -55,11 +55,22 @@ h1 svg{width:32px;height:32px;flex:none}
 .lay .n{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
 .lay small{display:block;color:var(--soft);font-size:13px;line-height:1.35}
 
-.brief{padding:11px 0;border-top:1px solid var(--line)}.brief:first-child{border:0;padding-top:0}
-.brief h3{font:600 16px/1.2 var(--head);display:flex;gap:9px;align-items:center}
-.brief p{color:var(--soft);font-size:14px;margin:3px 0 4px}.brief p b{color:var(--ink);font:600 22px/1.1 var(--head)}
-.brief button{width:100%;padding:6px 0;font-size:14px;line-height:1.35}.brief button:hover{text-decoration:underline}
-.brief small{display:block;color:var(--soft);font-size:13px}
+/* Today */
+#today .sum{font:500 19px/1.35 var(--head);margin-bottom:10px}
+.meta{color:var(--soft);font-size:14px}.meta em{font-style:normal;font-weight:650;color:#1d2324;background:#f2cf4d;border-radius:4px;padding:1px 6px;margin-inline-end:7px}
+.go{display:block;width:100%;min-height:46px;margin:14px 0 4px;border-radius:8px;background:var(--ink);color:var(--sea);font-weight:650;text-align:center}.go:hover{background:#fff}
+.stories>li{padding:16px 0;border-bottom:1px solid var(--line)}.stories>li:last-child{border:0;padding-bottom:0}
+.stories h3{font:600 19px/1.22 var(--head)}.story{width:100%}.story:hover h3{text-decoration:underline;text-underline-offset:3px}
+.stories p{margin-top:6px}.stories small{color:var(--soft);font-size:13px}
+.stories summary{min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.sure{font-size:14px;color:var(--soft);line-height:1.35}.sure b{color:var(--ink);font-weight:600}
+/* Full for confirmed, half for reported, empty for a claim: readable without colour. */
+.sure i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);margin-inline-end:7px;vertical-align:-1px}
+.sure.authority i,.sure.measured i{background:var(--ink)}.sure.several i{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}.sure.claim i{border-style:dashed}
+.src-line{font-size:14px;color:var(--soft)}.src-line a{color:var(--ink)}
+#card .what{margin-top:10px}#card .src-line{margin:10px 0}.why .also{font-size:13px;color:var(--soft)}
+.acts{display:flex;gap:8px;margin:12px 0}.acts .plain{min-height:44px}.part{width:100%;margin:4px 0 10px}
+#more{display:none}
 .figures{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
 .figures b{display:block;font:600 30px/1.05 var(--head)}
 .figures span{color:var(--soft);font-size:14px}
@@ -140,8 +151,13 @@ h1 svg{width:32px;height:32px;flex:none}
   #tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:7;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--b)}
   #tabs button{height:54px;text-align:center;color:var(--soft);font-weight:550;border-top:3px solid transparent}
   #tabs [aria-current=page]{color:var(--ink);border-top-color:var(--ink)}
-  #layers,#dash{display:none;width:auto;left:0;right:0;top:var(--head-h,112px);bottom:calc(57px + var(--b));padding:14px 16px 28px}
-  [data-tab=layers] #layers,[data-tab=dash] #dash{display:block}
+  #layers,#dash,#more{display:none;width:auto;left:0;right:0;top:var(--head-h,112px);bottom:calc(57px + var(--b));padding:14px 16px 28px}
+  [data-tab=layers] #layers,[data-tab=today] #dash,[data-tab=latest] #dash,[data-tab=more] #more{display:block}
+  [data-tab=today] #dash section:not(#today),[data-tab=latest] #dash #today,[data-tab=latest] #card{display:none}
+  /* Reading comes first there: the controls of the map only take room. */
+  [data-tab=today] .find,[data-tab=today] .presets,[data-tab=more] .find,[data-tab=more] .presets{display:none}
+  [data-tab=today] h1,[data-tab=more] h1{font-size:21px;gap:9px}[data-tab=today] #mapbtns,[data-tab=today] #time,[data-tab=more] #mapbtns,[data-tab=more] #time{display:none}
+  #more button{display:block;width:100%;padding:14px 0;border-top:1px solid var(--line)}#more button b{display:block;font:600 18px/1.3 var(--head)}#more button span{color:var(--soft);font-size:14px}#more .prov{border-top:1px solid var(--line);padding-top:14px}
   /* An opened item covers the lower part of the map only. */
   [data-tab=item] #dash{display:block;top:auto;max-height:56%;border-top:1px solid var(--line);border-radius:14px 14px 0 0;z-index:4}
   [data-tab=item] #dash section:not(#card){display:none}
@@ -157,7 +173,7 @@ h1 svg{width:32px;height:32px;flex:none}
   /* While playing, the controls sit above the map and the card below it. */
   #player{bottom:auto;top:calc(var(--t) + 8px)}.playing #mapbtns,.playing #top{display:none}
   /* Room for the whole reason without scrolling: Stop is in the bar, so the card needs no Close. */
-  .playing[data-tab=item] #dash{max-height:56%;padding:10px 14px}.playing #card .bar{display:none}
+  .playing[data-tab=item] #dash{max-height:56%;padding:10px 14px}.playing #card .bar,.playing #card .acts,.playing #card dl,.playing #card .prov{display:none}
   .playing #card h3{font-size:18px;line-height:1.25}.playing #card .val{font-size:14px;font-weight:500;margin:2px 0}.playing #card .why{font-size:14px;line-height:1.38;margin:6px 0;padding:6px 10px 8px}
   #toast{bottom:180px}
   #map{top:var(--head-h,112px);bottom:calc(55px + var(--b))}
@@ -191,8 +207,7 @@ h1 svg{width:32px;height:32px;flex:none}
 .st-list li{display:grid;grid-template-columns:104px 1fr;gap:4px 14px;padding:10px 0;border-top:1px solid var(--line)}.st-list time,.st-list small{color:var(--soft);font-size:14px}.st-list small{display:block}
 #stats-body>.plain,.st-list+.plain{margin:14px 0 24px}
 @media(max-width:760px){
-  #tabs{grid-template-columns:repeat(5,1fr)}#tabs button{font-size:13px}
-  #stats{bottom:calc(57px + var(--b));padding:calc(16px + var(--t)) 16px 24px}#stats-close{display:none}
+    #stats{bottom:calc(57px + var(--b));padding:calc(16px + var(--t)) 16px 24px}#stats-close{display:none}
   .st-cols,.st-tools{grid-template-columns:minmax(0,1fr)}.st-tiles{gap:6px}.st-tiles button{padding:10px}.st-tiles b{font-size:34px}.st-tiles small,.st-tiles span{font-size:13px;line-height:1.3}
   .st-chart text{font-size:19px}.st-list li{grid-template-columns:1fr}
 }

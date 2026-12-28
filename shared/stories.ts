@@ -35,7 +35,7 @@ const same = (a: Read, b: Read) => {
   const far = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
   if (a.kind === b.kind) {
     // Attacks on ships in one strait are one story for as long as they go on.
-    if (a.kind === "sea" && far < 1.9) return true;
+    if (a.kind === "sea" && far < 1.9 && days < 7) return true;
     // Jamming is measured in squares of half a degree: one transmitter fills dozens of them.
     if (a.kind === "jamming") return far < 8 && days < 4;
     // "Moldova (place not given)" may well be the same drone as the one in a named town.

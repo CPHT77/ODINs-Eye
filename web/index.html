@@ -35,10 +35,12 @@
 
 <aside id="dash" class="panel" aria-label="Dashboard">
   <section id="card" hidden aria-live="polite"></section>
+  <section id="today" aria-label="Today"></section>
   <section id="stats-teaser" hidden></section>
-  <section id="brief" hidden>
-    <h2>Baltic picture</h2>
-    <div id="brief-list"></div>
+  <section>
+    <h2>Latest reports</h2>
+    <label class="check"><input type="checkbox" id="latest-here"> Only what is in view</label>
+    <ol id="latest"></ol>
   </section>
   <section class="figures" id="figures"></section>
   <section>
@@ -49,12 +51,15 @@
     <h2>Live feeds</h2>
     <ul id="live"></ul>
   </section>
-  <section>
-    <h2>Latest</h2>
-    <label class="check"><input type="checkbox" id="latest-here"> Only what is in view</label>
-    <ol id="latest"></ol>
-  </section>
 </aside>
+
+<section id="more" class="panel" aria-label="More">
+  <h2>More</h2>
+  <button data-go="latest"><b>Latest reports</b><span>Everything new in the selected view, and how fresh the data is</span></button>
+  <button data-go="layers"><b>Layers</b><span>Choose what the map shows</span></button>
+  <button data-go="sources"><b>Sources</b><span>Where the data comes from, whether it works, and its terms</span></button>
+  <p class="prov">Public sources only. "Why it matters" is an assessment, not a fact. Texts marked as automatic come from fixed rules and have not been checked by hand.</p>
+</section>
 
 <section id="sources" class="panel" aria-label="Sources" hidden>
   <div class="bar"><h2>Sources</h2><button id="sources-close" class="plain">Close</button></div>
@@ -92,7 +97,7 @@
 </div>
 
 <nav id="tabs" aria-label="Views">
-  <button data-go="map">Map</button><button data-go="layers">Layers</button><button data-go="dash">Dashboard</button><button data-go="stats">Statistics</button><button data-go="sources">Sources</button>
+  <button data-go="today">Today</button><button data-go="map">Map</button><button data-go="stats">Statistics</button><button data-go="more">More</button>
 </nav>
 <div id="toast" role="status"></div>
 <script type="module" src="./src/main.ts"></script>

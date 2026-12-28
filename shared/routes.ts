@@ -15,8 +15,6 @@ export interface Route {
   source?: { name: string; url: string };
   /** Better than the source's own words, once more is known. */
   title?: string;
-  why?: string;
-  watch?: string;
 }
 
 interface Known extends Route { layer: string; day: string; near: [number, number] }
@@ -28,8 +26,6 @@ const KNOWN: Known[] = [
     from: [31, 60.8, "Lake Ladoga"], via: [[29.6, 61.55, "Near Parikkala, 11:18"], [25.86, 63.49, "Shot down 11:55"]], end: "shot down",
     basis: "Finland's air force chief said that it came from the direction of Lake Ladoga, crossed the border near Parikkala and flew in a straight line for about 280 km. The launch site has not been made public.",
     source: { name: "Kipinä", url: "https://kipina.tech/sparks/pihtipudas-ilmapuolustus/" },
-    why: "Finnish F/A-18 fighters shot down what Finland calls very likely a Russian Kh-101 cruise missile, after 37 minutes in its airspace. A large ammunition depot at Haapajärvi lay about 30 km further along its line. A cruise missile this deep inside a NATO country is far more serious than a stray drone.",
-    watch: "what Russia says about the launch, the results of the investigation, and more objects crossing the same border.",
   },
   {
     layer: "drone-incidents", day: "2026-12-26", near: [23.89, 50.8],
@@ -37,8 +33,6 @@ const KNOWN: Known[] = [
     from: [24.7, 50.67, "Volyn, Ukraine"], via: [[24.1, 50.66, "Border, 19:24"], [23.8175, 50.6594, "Crashed at Miętkie-Kolonia"]], end: "crashed",
     basis: "Polish officials said that it flew from east to west and covered about 20 km in Poland in two and a half minutes. The exact point where it crossed the border is estimated from that.",
     source: { name: "GSC Europe", url: "https://www.gscentre.eu/post/flashpoint-hrubieszow-russian-drone-2026-12-26" },
-    why: "A Russian drone flew into Poland, a NATO country, during an attack on Ukraine and crashed in a field. The first explanation is that Ukrainian jamming pushed it off course. Even so, Poland had only about two and a half minutes to react.",
-    watch: "what the wreck shows, and whether more drones cross the border during the next attacks on Ukraine.",
   },
 ];
 

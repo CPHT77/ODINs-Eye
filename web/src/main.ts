@@ -5,30 +5,20 @@ import type { Theme } from "../../collector/lib/themes.ts";
 import { impact, impactThen, LEVELS } from "../../shared/impact.ts";
 import { routeOf } from "../../shared/routes.ts";
 import { fields, kind } from "../../shared/words.ts";
+import { asText, type Story } from "../../shared/brief.ts";
+import { h, link } from "./dom.ts";
+import { drawToday, readStories, stories, storyByKey, storyOf, sureLine } from "./today.ts";
 import { createAnim, frameRoute, sceneOf } from "./anim.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
-import { createPlayer, type Event as Playable, NEAR, pickRound } from "./play.ts";
+import { createPlayer, type Event as Playable, NEAR, pickRound, type Stop } from "./play.ts";
 import { drawStats, drawTeaser } from "./stats.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
 import { inRegion, type Preset, PRESETS, THEMES } from "./themes.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-/** Builds an element. Text always goes in as text: titles and links come from hundreds of strangers' files. */
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string | null | undefined | false)[]) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (v === undefined || v === false) continue;
-    if (k === "color") e.style.setProperty("--c", v);
-    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
-    else e.setAttribute(k, v === true ? "" : String(v));
-  }
-  e.append(...kids.filter((k): k is Node | string => !!k));
-  return e;
-}
 const num = (n: number) => n.toLocaleString("en-GB");
 const web = (u: unknown): string | undefined => (typeof u === "string" && /^https?:\/\//i.test(u) ? u : undefined);
-const link = (u: string, text: string) => h("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, text);
 const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60_000);
   if (m < 0) return new Date(ms).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -47,11 +37,9 @@ const when = (iso: string) => {
 /** A repository on GitHub, or the publisher's own page. */
 const repoLink = (r: string) => (r.startsWith("https:") ? link(r, new URL(r).hostname.replace("www.", "")) : link(`https://github.com/${r}`, r));
 const terms = (s?: string) => (!s || s === "unspecified" ? undefined : s.replace("repo unspecified", "repository states no licence"));
-interface Brief { name: string; of: string; total: number; unit: string; items: { l: string; i: number; title: string; note?: string; t?: number }[] }
-let brief: Brief[] = [];
 const framed = window.self !== window.top;
 const phone = matchMedia("(max-width: 760px)");
-const KEY = "odins-eye:v2";
+const KEY = "odins-eye:v3";
 const themeIds = Object.keys(THEMES) as Theme[];
 
 let since = 0;
@@ -82,7 +70,10 @@ function readState(): Partial<State> {
     return {};
   }
 }
+const asked = new URLSearchParams(location.hash.slice(1));
 const first = readState();
+// The address was for the start. A reload later opens on Today again.
+if (!framed && location.hash) history.replaceState(null, "", location.pathname + location.search);
 let base: Base = BASES.some((b) => b.id === first.m) ? first.m! : "satellite";
 const map = await createMap({ center: first.c ?? [28, 38], zoom: first.z ?? (phone.matches ? 1.35 : 2.3) });
 if (!phone.matches) map.setPadding({ left: 340, right: 340, top: 0, bottom: 0 });
@@ -105,29 +96,31 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), on: [...active], h: hours, m: base, p: least }));
   } catch {}
-  if (!framed && active.size <= 60) history.replaceState(null, "", linkState());
-  else if (!framed) history.replaceState(null, "", location.pathname + location.search);
 }
 
 // ---------- panels ----------
+/** Which button at the bottom leads to a screen, for those that have none of their own. */
+const UNDER: Record<string, string> = { item: "map", latest: "more", layers: "more", sources: "more" };
 function go(tab: string) {
-  document.body.dataset.tab = tab === "sources" || tab === "stats" ? "map" : tab;
+  document.body.dataset.tab = tab;
   $("sources").hidden = tab !== "sources";
   $("stats").hidden = tab !== "stats";
   for (const b of $("tabs").querySelectorAll("button")) {
-    if (b.dataset.go === (tab === "item" ? "map" : tab)) b.setAttribute("aria-current", "page");
+    if (b.dataset.go === (UNDER[tab] ?? tab)) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
   if (tab === "sources") drawSources();
   if (tab === "stats") drawStats();
+  if (tab === "today" || tab === "latest") $("dash").scrollTop = 0;
 }
-$("tabs").addEventListener("click", (e) => {
-  const to = (e.target as HTMLElement).dataset.go;
-  if (to) {
+for (const box of ["tabs", "more"])
+  $(box).addEventListener("click", (e) => {
+    const to = ((e.target as HTMLElement).closest("[data-go]") as HTMLElement | null)?.dataset.go;
+    if (!to) return;
+    if (player.on) player.stop();
     closeCard();
     go(to);
-  }
-});
+  });
 $("sources-close").addEventListener("click", () => go("map"));
 $("stats-close").addEventListener("click", () => go("map"));
 addEventListener("keydown", (e) => {
@@ -307,7 +300,6 @@ function dashboard() {
     fig(ago(Date.parse(generatedAt)).replace(" ago", ""), "since the last refresh"),
   );
   drawTeaser(() => go("stats"), chosen);
-  drawBrief();
   const rows = [...perTheme].filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   const max = rows[0]?.[1] ?? 1;
   $("inview").replaceChildren(
@@ -320,19 +312,6 @@ function dashboard() {
       : [h("p", { class: "empty" }, active.size ? `Nothing ${least ? "of this impact " : ""}from these layers here. Zoom out${least ? ", show everything" : ""} or pick another time window.` : "No layers are on. Choose a view such as Baltic picture.")]),
   );
   drawLatest(sees);
-}
-/** Four short answers for the Baltic picture, shown while that view is on. */
-function drawBrief() {
-  const ids = presetIds(PRESETS[0]);
-  $("brief").hidden = !brief.length || !ids.every((id) => active.has(id)) || active.size !== ids.length;
-  $("brief-list").replaceChildren(
-    ...brief.map((b) => h("div", { class: "brief" },
-      h("h3", {}, h("span", { class: "dot", color: THEMES[byId.get(b.of)?.theme ?? "ships"].color }), b.name),
-      h("p", {}, h("b", {}, num(b.total)), ` ${b.unit}`),
-      h("ul", {}, ...b.items.map((x) => h("li", {}, h("button", { onclick: () => show([{ l: x.l, i: x.i }], 0, true) },
-        x.title, h("small", {}, [x.note, x.t && ago(x.t * 60_000)].filter(Boolean).join(", ")))))),
-    )),
-  );
 }
 const levelOf = (r: Hit) => loaded.get(r.l)?.level[r.i] ?? 0;
 function drawLatest(sees = viewTest(map)) {
@@ -415,8 +394,9 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
   const rated = rate(id, d);
   const { level } = rated;
   const route = level === 3 ? routeOf(id, d, at) : undefined;
-  const why = route?.why ?? rated.why;
-  const watch = route?.watch ?? rated.watch;
+  // The story knows more than one report: the item that leads it speaks for all of them.
+  const story = storyOf(id, i);
+  const lead = story?.refs[0].l === id && story.refs[0].i === i ? story : undefined;
   const said = d.label !== undefined ? kind(id, d.label) : d.value !== undefined ? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}` : undefined;
   const pic = h("div");
   const card = $("card");
@@ -429,19 +409,29 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
         : h("span"),
       h("button", { class: "plain", onclick: closeCard }, "Close")),
     h("p", { class: "of" }, h("span", { class: "dot", color: THEMES[layer.theme].color }), layer.name),
-    h("h3", {}, String(d.title ?? layer.name)),
-    said && h("p", { class: "val" }, said),
-    level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`), h("p", {}, h("b", {}, "Why it matters: "), why), watch && h("p", {}, h("b", {}, "What to watch: "), watch),
-      route && h("p", {}, h("b", {}, "The path: "), route.basis, route.source && " ", route.source && link(route.source.url, route.source.name))),
+    h("h3", {}, lead?.title ?? String(d.title ?? layer.name)),
+    !lead?.what && said && h("p", { class: "val" }, said),
+    lead && sureLine(lead),
+    lead?.what && h("p", { class: "what" }, h("b", {}, "What happened: "), lead.what),
+    level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`),
+      h("p", {}, h("b", {}, "Why it matters: "), lead?.why ?? rated.why),
+      (lead ? lead.watch : rated.watch) && h("p", {}, h("b", {}, "What to watch: "), lead ? lead.watch : rated.watch),
+      route && h("p", {}, h("b", {}, "The path: "), route.basis, route.source && " ", route.source && link(route.source.url, route.source.name)),
+      h("p", { class: "also" }, !lead || lead.auto ? "Automatic text, by fixed rules." : "An assessment, written after reading the reports.")),
+    lead && h("p", { class: "src-line" }, "Sources: ", ...lead.sources.flatMap((x, n) => [n ? ", " : "", x.u ? link(x.u, x.n) : x.n]), lead.keys.length > 1 && `. ${lead.keys.length} reports in all.`),
+    lead && h("div", { class: "acts" },
+      h("button", { class: "plain", onclick: () => copy(asText(lead, storyLink(lead)), "Brief copied") }, "Copy as brief"),
+      h("button", { class: "plain", onclick: () => copy(storyLink(lead), "Link copied") }, "Copy link")),
+    story && !lead && h("button", { class: "plain part", onclick: () => openStory(story) }, `Part of: ${story.title}`),
     h("dl", {},
       ...[
         ["Time", d.time && !Number.isNaN(Date.parse(d.time)) ? when(d.time) : undefined],
-        ...fields(d.extra),
+        ...fields(lead?.what ? {} : d.extra),
         ["Position", `${at[1].toFixed(3)}, ${at[0].toFixed(3)}`],
       ].filter(([, v]) => v !== undefined && v !== null && v !== "").flatMap(([key, v]) => [h("dt", {}, String(key)), h("dd", {}, String(v))])),
     img && pic,
-    url && h("p", {}, link(url, "Open the original")),
-    h("p", { class: "prov" }, "Source: ", feed ? link(feed.site, feed.credit) : repoLink(src.repo),
+    !lead && url && h("p", {}, link(url, "Open the original")),
+    h("p", { class: "prov" }, lead ? "Found through: " : "Source: ", feed ? link(feed.site, feed.credit) : repoLink(src.repo),
       feed ? "." : `. Terms: ${terms(src.license) ?? "not stated"}. `, src.upstreamAt ? `Source changed ${ago(Date.parse(src.upstreamAt))}.` : ""),
   ));
   // A camera's picture comes from its operator, so only on request.
@@ -454,6 +444,21 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
   if (level === 3) anim.start(at, sceneOf(id, d), route);
   else anim.stop();
 }
+const storyLink = (s: Story) => `${location.origin}${location.pathname}#story=${s.keys[0]}`;
+async function copy(text: string, done: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(done);
+  } catch {
+    toast("The text could not be copied");
+  }
+}
+function openStory(s: Story) {
+  if (player.on) player.stop();
+  go("map");
+  show([s.refs[0]], 0, true, impactThen);
+}
+const today = () => drawToday({ open: openStory, play: playBrief });
 const anim = createAnim(map, () => still.matches);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function flyTo(center: [number, number], zoom: number) {
@@ -557,31 +562,35 @@ $("proj").addEventListener("click", () => {
   dashboard();
 });
 $("share").hidden = framed;
-$("share").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(location.origin + location.pathname + linkState());
-    toast("Link copied");
-  } catch {
-    toast("The link could not be copied");
-  }
-});
+$("share").addEventListener("click", () => copy(location.origin + location.pathname + linkState(), "Link copied"));
 
 // ---------- play ----------
 const span = (h: number) => (h === 1 ? "hour" : h <= 24 ? `${h} hours` : `${h / 24} days`);
+/** Set while Play goes through the brief instead of the view. */
+let script: Story[] | undefined;
+const stopAt = (s: Story): Stop => ({ ...s.refs[0], t: s.t, p: 3, at: s.at, more: s.keys.length - 1 });
+function playBrief(list: Story[]) {
+  script = list;
+  openBases(false);
+  go("map");
+  player.start();
+}
 const player = createPlayer({
   map,
   round: () => {
+    if (script) return { list: script.map(stopAt), hours: 0, of: script.length };
     const live = FEEDS.filter((f) => loaded.has(f.id)).flatMap((f) => {
       const d = loaded.get(f.id)!;
       return d.time.map((t, i) => ({ l: f.id, i, t, p: d.level[i], at: [d.lon[i], d.lat[i]] as [number, number] }));
     });
     // Only what the selected view shows: its layers, its region and its time frame.
-    return pickRound([...(live as Playable[]), ...events].filter((x) => active.has(x.l) && inRegion(chosen, x.at, x.c)), hours);
+    const round = pickRound([...(live as Playable[]), ...events].filter((x) => active.has(x.l) && inRegion(chosen, x.at, x.c)), hours);
+    // Shown as in the brief: by the report that says most, not the last one.
+    return { ...round, list: round.list.map((e) => { const s = storyOf(e.l, e.i); return s ? { ...stopAt(s), more: e.more } : e; }) };
   },
   async open(e) {
     // An event of last week is shown with the impact it had then.
     await show([{ l: e.l, i: e.i }], 0, false, impactThen);
-    if (e.more && !$("card").hidden) $("card").querySelector(".why")?.append(h("p", { class: "also" }, `The newest of ${e.more + 1} items on this story or place in this period.`));
     return !$("card").hidden;
   },
   close: closeCard,
@@ -604,16 +613,19 @@ const player = createPlayer({
     $("player").hidden = !s.on;
     if (!s.on) return;
     $("play-at").textContent = `${s.k + 1} of ${s.of}`;
-    $("play-what").textContent = `past ${span(s.hours)}`;
+    $("play-what").textContent = s.hours ? `past ${span(s.hours)}` : "today's brief";
     $("player").classList.toggle("paused", s.paused);
     $("play-pause").setAttribute("aria-label", s.paused ? "Resume" : "Pause");
     $("play-part").style.width = `${s.part * 100}%`;
   },
   more: (played, of) => toast(`Playing ${played} of ${of} stories`),
-  done: (shown) => toast(shown === 1 ? "That was the only story" : `That was all ${shown} stories`),
+  done: (shown) => {
+    if (script) return go("today");
+    toast(shown === 1 ? "That was the only story" : `That was all ${shown} stories`);
+  },
   none: () => toast(active.size ? `No high-impact events in this view in the past ${span(hours || 720)}` : "No layers are on. Choose a view first."),
 });
-$("play").addEventListener("click", () => { openBases(false); openImpact(false); go("map"); player.start(); });
+$("play").addEventListener("click", () => { script = undefined; openBases(false); openImpact(false); go("map"); player.start(); });
 $("play-pause").addEventListener("click", () => player.pause());
 $("play-next").addEventListener("click", () => player.next());
 $("play-stop").addEventListener("click", () => player.stop());
@@ -623,8 +635,8 @@ for (const what of ["dragstart", "wheel"] as const) map.on(what, () => player.pa
 // ---------- start ----------
 type Cat = { generatedAt: string; v: string; layers: Layer[] };
 const readRecent = () =>
-  Promise.all([getJson<typeof recent>(`recent.${version}.json`), getJson<Brief[]>(`baltic.${version}.json`), getJson<typeof events>(`events.${version}.json`)]).then(([r, b, e]) => { recent = r; brief = b; events = e; }, () => {});
-go("map");
+  Promise.all([getJson<typeof recent>(`recent.${version}.json`), readStories(), getJson<typeof events>(`events.${version}.json`)]).then(([r, , e]) => { recent = r; events = e; }, () => {});
+go("today");
 const cat = await getJson<Cat>("layers.json", true).catch(() => null);
 if (cat) {
   setCatalogue(cat.generatedAt, cat.v, cat.layers);
@@ -643,7 +655,15 @@ if (cat) {
   const wanted = first.on ?? presetIds(PRESETS[0]);
   chosen = PRESETS.find((p) => p.id !== "none" && presetIds(p).length === wanted.length && presetIds(p).every((id) => wanted.includes(id)));
   addBase(map, base).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
-  readRecent().then(() => { drawBrief(); drawLatest(); });
+  await readRecent();
+  today();
+  drawLatest();
+  const linked = asked.get("story");
+  if (linked) {
+    const s = storyByKey(linked);
+    if (s) openStory(s);
+    else toast("This story is older than 30 days, so the site no longer has it");
+  } else if (asked.has("on")) go("map");
   await setOn(wanted, true);
 } else toast("The data could not be loaded. Check the connection and reload.");
 
@@ -664,6 +684,7 @@ async function refresh(): Promise<boolean> {
     for (const id of active) if (!byId.has(id)) active.delete(id);
     forget();
     await readRecent();
+    today();
     player.renew();
     closeCard();
     drawLayers();

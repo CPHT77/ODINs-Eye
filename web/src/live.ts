@@ -1,4 +1,5 @@
 /** Feeds the browser reads straight from their publisher, between two refreshes of the collected data. */
+import { impact } from "../../shared/impact.ts";
 import type { Theme } from "../../collector/lib/themes.ts";
 import type { Feature } from "../../shared/mapdata.ts";
 import { addLayer, byId, loaded, put } from "./store.ts";
@@ -121,7 +122,7 @@ export function startLive(changed: (id: string) => void) {
         const features = items.map(
           (x, i): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: x.at }, properties: { i, v: x.v } }),
         );
-        put(f.id, features, items.map((x) => x.t), items.map((x) => x.d));
+        put(f.id, features, items.map((x) => x.t), items.map((x) => x.d), items.map((x) => impact(f.id, x.d).level));
         layer.count = items.length;
         layer.live = { ...layer.live!, ok: true, checked: Date.now() };
       } catch {

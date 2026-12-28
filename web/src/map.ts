@@ -187,6 +187,8 @@ export async function setBase(map: maplibregl.Map, to: Base) {
 export function addThemes(map: maplibregl.Map) {
   // An empty layer that marks where the base map ends.
   map.addLayer({ id: "marks", type: "background", paint: { "background-opacity": 0 } });
+  // Impact shows as size and a ring, so it reads on top of every layer colour: high has a wide white ring and a glow.
+  const byLevel = (high: number, elevated: number, rest: number): any => ["match", ["get", "p"], 3, high, 2, elevated, rest];
   const grow = (a: number, b: number) => ["+", a, ["*", b, ["get", "v"]]];
   for (const t of [...themes].reverse()) {
     const color = THEMES[t].color;
@@ -194,16 +196,23 @@ export function addThemes(map: maplibregl.Map) {
     const is = (g: string): any => ["==", ["geometry-type"], g];
     map.addLayer({ id: `${t}-fill`, type: "fill", source: t, filter: is("Polygon"), paint: { "fill-color": color, "fill-opacity": ["+", 0.06, ["*", 0.3, ["get", "v"]]] as any } });
     map.addLayer({ id: `${t}-line`, type: "line", source: t, filter: is("LineString"), paint: { "line-color": color, "line-opacity": 0.75, "line-width": 1.3 } });
+    map.addLayer({ id: `${t}-edge`, type: "line", source: t, filter: ["all", is("Polygon"), ["==", ["get", "p"], 3]], paint: { "line-color": C.ink, "line-width": 2 } });
   }
+  for (const t of [...themes].reverse())
+    map.addLayer({
+      id: `${t}-glow`, type: "circle", source: t, filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "p"], 3]],
+      paint: { "circle-color": THEMES[t].color, "circle-blur": 0.7, "circle-opacity": 0.75, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 11, 5, 22, 10, 30] },
+    });
   for (const t of [...themes].reverse()) {
     map.addLayer({
       id: `${t}-point`, type: "circle", source: t, filter: ["==", ["geometry-type"], "Point"],
+      layout: { "circle-sort-key": ["get", "p"] },
       paint: {
         "circle-color": THEMES[t].color,
         "circle-opacity": 0.95,
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, grow(1.6, 3), 5, grow(3, 6), 10, grow(5, 9)] as any,
-        "circle-stroke-color": C.sea,
-        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 5, 1.2],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["+", byLevel(2, 1, 0), grow(1.6, 3)], 5, ["+", byLevel(4, 1.5, 0), grow(3, 6)], 10, ["+", byLevel(5, 2, 0), grow(5, 9)]] as any,
+        "circle-stroke-color": ["case", [">=", ["get", "p"], 2], C.ink, C.sea],
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, byLevel(1.6, 0.8, 0.6), 5, byLevel(3, 1.4, 1.2)],
       },
     });
   }
@@ -216,12 +225,15 @@ export function drawTheme(map: maplibregl.Map, theme: Theme) {
   (map.getSource(theme) as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features } as any);
 }
 
-export function setSince(map: maplibregl.Map, since: number) {
+/** Shows only what is newer than `since` (minutes since 1970) and matters at least `level`. */
+export function setShown(map: maplibregl.Map, since: number, level: number) {
   for (const t of themes)
-    for (const [k, g] of [["fill", "Polygon"], ["line", "LineString"], ["point", "Point"]]) {
-      const shape: any = ["==", ["geometry-type"], g];
-      map.setFilter(`${t}-${k}`, since ? ["all", shape, [">=", ["get", "t"], since]] : shape);
-    }
+    for (const [k, g, least] of [["fill", "Polygon", 0], ["line", "LineString", 0], ["point", "Point", 0], ["edge", "Polygon", 3], ["glow", "Point", 3]] as const)
+      map.setFilter(`${t}-${k}`, [
+        "all", ["==", ["geometry-type"], g],
+        ...(since ? [[">=", ["get", "t"], since]] : []),
+        ...(Math.max(level, least) ? [[">=", ["get", "p"], Math.max(level, least)]] : []),
+      ] as any);
 }
 
 export function pick(map: maplibregl.Map, p: { x: number; y: number }, reach: number): Hit[] {

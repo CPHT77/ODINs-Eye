@@ -96,6 +96,24 @@ h1 svg{width:32px;height:32px;flex:none}
 #bases [aria-pressed=true]{font-weight:650}#bases [aria-pressed=true] img{border-color:var(--ink)}
 #zoom-in,#zoom-out{font-size:22px!important}
 #mapbtns button:hover,#time button:not([aria-pressed=true]):hover{background:var(--raise)}
+#mapbtns #play{background:var(--ink);color:var(--sea);font-weight:650}#mapbtns #play:hover{background:#fff}
+#impact-open{display:none}#mapbtns .set{border-color:var(--ink);font-weight:650}
+#impact{position:fixed;z-index:2;left:356px;top:16px;display:grid;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 6px 6px}
+#impact strong{padding:0 8px 4px;font-size:14px}
+#impact button{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px 0 4px;border-radius:5px;font-size:14px;color:var(--soft)}
+#impact button:hover{background:var(--raise)}#impact [aria-pressed=true]{color:var(--ink);font-weight:650;background:var(--raise)}
+/* The same shapes as on the map: size and ring show the impact, colour shows the layer. */
+.mark{display:grid;place-items:center;width:28px;height:28px;flex:none}.mark::before{content:"";width:7px;height:7px;border-radius:50%;background:#8f9a95}
+.mark.el::before{width:10px;height:10px;outline:1.5px solid var(--ink)}
+.mark.hi::before{width:13px;height:13px;outline:3px solid var(--ink);box-shadow:0 0 9px 7px #f0503aaa;background:#f0503a}
+.dot.hi{outline:2px solid var(--ink)}
+.why{background:var(--raise);border-radius:8px;padding:8px 12px 10px;margin:10px 0;font-size:15px;line-height:1.45}
+.why strong{display:flex;align-items:center;gap:8px;margin-inline-start:-6px}
+#player{position:fixed;z-index:5;left:50%;bottom:calc(88px + var(--b));transform:translateX(-50%);display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;overflow:hidden;width:max-content;max-width:min(540px,calc(100vw - 24px))}
+#player[hidden]{display:none}#player p{font-size:14px;color:var(--soft)}#player p strong{color:var(--ink);margin-inline-end:6px}
+#player div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#player button{border:1px solid var(--line);border-radius:6px;height:42px;padding:0 16px;text-align:center}#player button:hover{background:var(--raise)}
+#play-part{position:absolute;left:0;bottom:0;height:4px;background:var(--ink)}
+.playing #time{display:none}
 #sources{z-index:6;inset:0;padding:24px max(24px,calc(50vw - 560px))}
 #sources-summary{color:var(--soft);margin-bottom:14px;max-width:70ch}
 .tools{display:grid;grid-template-columns:1fr 200px;gap:10px;margin-bottom:14px}
@@ -108,7 +126,7 @@ h1 svg{width:32px;height:32px;flex:none}
 #toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-@media(max-width:1080px) and (min-width:761px){#layers,#top{width:300px}#dash{width:300px}#mapbtns{right:314px}#time button{padding:0 9px;font-size:14px}}
+@media(max-width:1080px) and (min-width:761px){#layers,#top{width:300px}#dash{width:300px}#mapbtns{right:314px}#impact{left:314px}#time button{padding:0 9px;font-size:14px}}
 @media(max-width:760px){
   #top{width:auto;right:0;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:calc(8px + var(--t)) 12px 8px}
   .presets{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none}.presets button{flex:none}
@@ -128,6 +146,10 @@ h1 svg{width:32px;height:32px;flex:none}
   #time{bottom:calc(112px + var(--b));font-size:14px}#time button{padding:0 12px;height:44px}
   #mapbtns{right:12px;top:calc(var(--head-h,112px) + 10px)}
   #zoom-in,#zoom-out{display:none}
+  #mapbtns #impact-open{display:block;font-size:13px}#impact{display:none;left:auto;right:74px;top:calc(var(--head-h,112px) + 60px)}#impact.open{display:grid}
+  #impact button{min-height:44px}
+  /* While playing, the controls sit above the map and the card below it. */
+  #player{bottom:auto;top:calc(var(--head-h,112px) + 10px);padding:8px 12px 12px}.playing #mapbtns{display:none}
   #toast{bottom:180px}
   #map{top:var(--head-h,112px);bottom:calc(55px + var(--b))}
 }

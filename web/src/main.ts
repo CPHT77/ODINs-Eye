@@ -2,8 +2,10 @@ import "@fontsource-variable/familjen-grotesk/wght.css";
 import "@fontsource-variable/schibsted-grotesk/wght.css";
 import "./style.css";
 import type { Theme } from "../../collector/lib/themes.ts";
+import { impact, LEVELS } from "../../shared/impact.ts";
 import { FEEDS, startLive } from "./live.ts";
-import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setSince, viewTest } from "./map.ts";
+import { addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
+import { createPlayer, type Event as Playable, pickRound } from "./play.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
 import { type Preset, PRESETS, THEMES } from "./themes.ts";
 
@@ -43,11 +45,14 @@ const themeIds = Object.keys(THEMES) as Theme[];
 
 let since = 0;
 let hours = 0;
+/** The least impact shown, 0 to 3. */
+let least = 0;
+let events: Playable[] = [];
 let places: Awaited<ReturnType<typeof addBase>> | undefined;
 let recent: { l: string; i: number; t: number; title?: string; label?: string; at: [number, number] }[] = [];
 
 // ---------- where to start: the link, else the last visit, else the Watch view ----------
-interface State { c: [number, number]; z: number; on: string[]; h: number; m: Base }
+interface State { c: [number, number]; z: number; on: string[]; h: number; m: Base; p: number }
 function readState(): Partial<State> {
   const q = new URLSearchParams(location.hash.slice(1));
   if (q.has("on")) {
@@ -55,6 +60,7 @@ function readState(): Partial<State> {
     return {
       on: (q.get("on") ?? "").split(",").filter(Boolean),
       h: Number(q.get("h")) || 0,
+      p: Number(q.get("p")) || 0,
       m: (q.get("m") ?? undefined) as Base | undefined,
       ...([z, lat, lon].every(Number.isFinite) && Math.abs(lat) <= 90 && { z, c: [lon, lat] as [number, number] }),
     };
@@ -79,12 +85,14 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--head-h", 
 
 const linkState = () => {
   const c = map.getCenter();
-  return `#at=${map.getZoom().toFixed(2)}/${c.lat.toFixed(3)}/${c.lng.toFixed(3)}&on=${[...active].join(",")}${hours ? `&h=${hours}` : ""}${base === "satellite" ? "" : `&m=${base}`}`;
+  return `#at=${map.getZoom().toFixed(2)}/${c.lat.toFixed(3)}/${c.lng.toFixed(3)}&on=${[...active].join(",")}${hours ? `&h=${hours}` : ""}${least ? `&p=${least}` : ""}${base === "satellite" ? "" : `&m=${base}`}`;
 };
 function save() {
+  // The places that Play passes are not where the visitor left off.
+  if (player.on) return;
   const c = map.getCenter();
   try {
-    localStorage.setItem(KEY, JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), on: [...active], h: hours, m: base }));
+    localStorage.setItem(KEY, JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom(), on: [...active], h: hours, m: base, p: least }));
   } catch {}
   if (!framed && active.size <= 60) history.replaceState(null, "", linkState());
   else if (!framed) history.replaceState(null, "", location.pathname + location.search);
@@ -110,7 +118,8 @@ $("tabs").addEventListener("click", (e) => {
 $("sources-close").addEventListener("click", () => go("map"));
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (!$("bases").hidden) openBases(false);
+  if (player.on) player.stop();
+  else if (!$("bases").hidden) openBases(false);
   else if (!$("sources").hidden) go("map");
   else closeCard();
 });
@@ -214,7 +223,7 @@ const WINDOWS: [number, string][] = [[0, "Any time"], [24, "24 hours"], [168, "7
 function setHours(to: number) {
   hours = to;
   since = to ? Math.round(Date.now() / 60_000) - to * 60 : 0;
-  setSince(map, since);
+  setShown(map, since, least);
   $("time").replaceChildren(
     ...WINDOWS.map(([n, name]) => h("button", { "aria-pressed": String(n === hours), onclick: () => {
       setHours(n);
@@ -224,6 +233,30 @@ function setHours(to: number) {
     } }, name)),
   );
 }
+
+// ---------- impact ----------
+/** From the most to the least, as the legend lists them. */
+const SHOWN: [number, string, string][] = [[3, "High only", "hi"], [2, "Elevated and up", "el"], [0, "Everything", "all"]];
+function setLeast(to: number) {
+  least = to;
+  setShown(map, since, least);
+  $("impact").replaceChildren(
+    h("strong", {}, "Impact"),
+    ...SHOWN.map(([n, name, look]) => h("button", { "aria-pressed": String(n === least), onclick: () => {
+      setLeast(n);
+      openImpact(false);
+      dashboard();
+      save();
+    } }, h("i", { class: `mark ${look}`, "aria-hidden": true }), name)),
+  );
+  $("impact-open").classList.toggle("set", least > 0);
+}
+/** Only on phones; on larger screens the legend is always there. */
+function openImpact(open: boolean) {
+  $("impact").classList.toggle("open", open);
+  $("impact-open").setAttribute("aria-expanded", String(open));
+}
+$("impact-open").addEventListener("click", () => { openBases(false); openImpact(!$("impact").classList.contains("open")); });
 
 // ---------- dashboard ----------
 function dashboard() {
@@ -235,7 +268,7 @@ function dashboard() {
     if (!d) continue;
     const theme = byId.get(id)!.theme;
     let n = 0;
-    for (let i = 0; i < d.lon.length; i++) if ((!since || (d.time[i] ?? 0) >= since) && sees(d.lon[i], d.lat[i])) n++;
+    for (let i = 0; i < d.lon.length; i++) if ((!since || (d.time[i] ?? 0) >= since) && (!least || (d.level[i] ?? 0) >= least) && sees(d.lon[i], d.lat[i])) n++;
     shown += n;
     perTheme.set(theme, (perTheme.get(theme) ?? 0) + n);
   }
@@ -259,7 +292,7 @@ function dashboard() {
           bar.style.width = `${(n / max) * 100}%`;
           return h("div", { class: "row" }, h("span", {}, THEMES[t].name), h("span", {}, num(n)), bar);
         })
-      : [h("p", { class: "empty" }, active.size ? "Nothing from these layers here. Zoom out or pick another time window." : "No layers are on. Choose a view such as Baltic picture.")]),
+      : [h("p", { class: "empty" }, active.size ? `Nothing ${least ? "of this impact " : ""}from these layers here. Zoom out${least ? ", show everything" : ""} or pick another time window.` : "No layers are on. Choose a view such as Baltic picture.")]),
   );
   drawLatest(sees);
 }
@@ -276,6 +309,7 @@ function drawBrief() {
     )),
   );
 }
+const levelOf = (r: Hit) => loaded.get(r.l)?.level[r.i] ?? 0;
 function drawLatest(sees = viewTest(map)) {
   const here = $<HTMLInputElement>("latest-here").checked;
   const live = [...active].filter((id) => byId.get(id)?.live && id !== "live-iss" && loaded.has(id)).flatMap((id) => {
@@ -285,7 +319,7 @@ function drawLatest(sees = viewTest(map)) {
   const perLayer = new Map<string, number>();
   const cap = active.size > 3 ? 4 : 15;
   const list = [...live, ...recent]
-    .filter((r) => active.has(r.l) && r.t >= since && (!here || sees(...r.at)))
+    .filter((r) => active.has(r.l) && r.t >= since && levelOf(r) >= least && (!here || sees(...r.at)))
     .sort((a, b) => b.t - a.t)
     .filter((r) => {
       const n = (perLayer.get(r.l) ?? 0) + 1;
@@ -298,7 +332,7 @@ function drawLatest(sees = viewTest(map)) {
       ? list.map((r) => {
           const l = byId.get(r.l)!;
           return h("li", {}, h("button", { onclick: () => show([{ l: r.l, i: r.i }], 0, true) },
-            h("span", { class: "dot", color: THEMES[l.theme].color }),
+            h("span", { class: levelOf(r) === 3 ? "dot hi" : "dot", color: THEMES[l.theme].color }),
             h("span", {}, [r.title ?? l.name, r.label].filter(Boolean).join(" · ")),
             h("small", {}, `${l.name}, ${ago(r.t * 60_000)}`)));
         })
@@ -352,6 +386,7 @@ async function show(list: Hit[], k: number, fly = false) {
   const feed = FEEDS.find((f) => f.id === id);
   const url = web(d.url);
   const img = web(d.image);
+  const { level, why } = impact(id, d);
   const pic = h("div");
   const card = $("card");
   card.replaceChildren(h("div", {},
@@ -365,6 +400,7 @@ async function show(list: Hit[], k: number, fly = false) {
     h("p", { class: "of" }, h("span", { class: "dot", color: THEMES[layer.theme].color }), layer.name),
     h("h3", {}, String(d.title ?? layer.name)),
     (d.label ?? d.value) !== undefined && h("p", { class: "val" }, String(d.label ?? `${num(d.value)}${src.unit ? ` ${src.unit}` : ""}`)),
+    level > 0 && h("div", { class: "why" }, h("strong", {}, h("i", { class: `mark ${["", "", "el", "hi"][level]}`, "aria-hidden": true }), `${LEVELS[level]} impact`), h("p", {}, h("b", {}, "Why it matters: "), why)),
     h("dl", {},
       ...[
         ["Time", d.time && !Number.isNaN(Date.parse(d.time)) ? `${new Date(d.time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} (${ago(Date.parse(d.time))})` : undefined],
@@ -391,6 +427,8 @@ function flyTo(center: [number, number], zoom: number) {
   else map.flyTo({ center, zoom, offset, duration: 1400 });
 }
 map.on("click", (e) => {
+  player.pause(true);
+  openImpact(false);
   $("found").hidden = true;
   openBases(false);
   const found = pick(map, e.point, phone.matches ? 14 : 6);
@@ -475,7 +513,7 @@ function openBases(open: boolean) {
   $("bases").hidden = !open;
   $("base").setAttribute("aria-expanded", String(open));
 }
-$("base").addEventListener("click", () => openBases($("bases").hidden === true));
+$("base").addEventListener("click", () => { openImpact(false); openBases($("bases").hidden === true); });
 drawBases();
 $("proj").addEventListener("click", () => {
   const flat = map.getProjection()?.type === "globe";
@@ -493,10 +531,45 @@ $("share").addEventListener("click", async () => {
   }
 });
 
+// ---------- play ----------
+const player = createPlayer({
+  map,
+  round: () => {
+    const live = FEEDS.filter((f) => f.id !== "live-iss" && loaded.has(f.id)).flatMap((f) => {
+      const d = loaded.get(f.id)!;
+      return d.time.map((t, i) => ({ l: f.id, i, t, p: d.level[i], at: [d.lon[i], d.lat[i]] as [number, number] }));
+    });
+    return pickRound([...live, ...events], least);
+  },
+  async open(e) {
+    await show([{ l: e.l, i: e.i }], 0);
+    return !$("card").hidden;
+  },
+  close: closeCard,
+  lift: () => (phone.matches ? innerHeight * 0.2 : 0),
+  still: () => still.matches,
+  tell(s) {
+    document.body.classList.toggle("playing", s.on);
+    $("player").hidden = !s.on;
+    if (!s.on) return;
+    $("play-at").textContent = `${s.k + 1} of ${s.of}`;
+    $("play-what").textContent = s.hours === 1 ? "Events of the past hour" : `Quiet past hour, so the past ${s.hours} hours`;
+    $("play-pause").textContent = s.paused ? "Resume" : "Pause";
+    $("play-part").style.width = `${s.part * 100}%`;
+  },
+  none: () => toast(least ? "No events of this impact in the past 24 hours" : "No events to play"),
+});
+$("play").addEventListener("click", () => { openBases(false); openImpact(false); go("map"); player.start(); });
+$("play-pause").addEventListener("click", () => player.pause());
+$("play-next").addEventListener("click", () => player.next());
+$("play-stop").addEventListener("click", () => player.stop());
+// Taking hold of the map means: let me look.
+for (const what of ["dragstart", "wheel"] as const) map.on(what, () => player.pause(true));
+
 // ---------- start ----------
 type Cat = { generatedAt: string; v: string; layers: Layer[] };
 const readRecent = () =>
-  Promise.all([getJson<typeof recent>(`recent.${version}.json`), getJson<Brief[]>(`baltic.${version}.json`)]).then(([r, b]) => { recent = r; brief = b; }, () => {});
+  Promise.all([getJson<typeof recent>(`recent.${version}.json`), getJson<Brief[]>(`baltic.${version}.json`), getJson<typeof events>(`events.${version}.json`)]).then(([r, b, e]) => { recent = r; brief = b; events = e; }, () => {});
 go("map");
 const cat = await getJson<Cat>("layers.json", true).catch(() => null);
 if (cat) {
@@ -512,6 +585,7 @@ if (cat) {
   drawLayers();
   drawLive();
   setHours(WINDOWS.some(([n]) => n === first.h) ? first.h! : 0);
+  setLeast(SHOWN.some(([n]) => n === first.p) ? first.p! : 0);
   const wanted = first.on ?? presetIds(PRESETS[0]);
   addBase(map, base).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
   readRecent().then(() => { drawBrief(); drawLatest(); });
@@ -534,6 +608,7 @@ async function refresh(): Promise<boolean> {
     setCatalogue(next.generatedAt, next.v, next.layers);
     forget();
     await readRecent();
+    player.renew();
     closeCard();
     drawLayers();
     await setOn([...active].filter((id) => byId.has(id)), true);

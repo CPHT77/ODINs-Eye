@@ -23,6 +23,8 @@ export interface MapFile {
   pg?: [number, number, number[][][]][];
   /** ODIN's EYE: time of each feature in minutes since 1970, 0 when it has none. */
   t?: number[];
+  /** ODIN's EYE: how much each feature matters, see shared/impact.ts. Missing when none is rated. */
+  p?: number[];
   /** Indexes of the features that are new since yesterday. */
   new?: number[];
   /** What the sizes stand for, one entry per source of the layer (a plain layer has one). */

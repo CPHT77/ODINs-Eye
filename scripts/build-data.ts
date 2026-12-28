@@ -4,6 +4,7 @@
  *   m/<id>.<v>.json where a layer's items are (compact, see shared/mapdata.ts) plus `t`, their times in minutes
  *   d/<id>-<n>.<v>.json what they are: title, value, link, extra fields, in chunks of DETAIL_CHUNK items
  *   recent.<v>.json the newest items of every layer, for the "Latest" feed
+ *   events.<v>.json the last day's events with their impact, for Play
  *   baltic.<v>.json the short summary on top of the dashboard in the Baltic picture
  *   <v> is a hash of the content: items are found by number, so files of two refreshes must never mix.
  *   base.json       coastlines and borders, so the map works offline
@@ -16,6 +17,7 @@ import { feature, mesh } from "topojson-client";
 import { GROUPS } from "../collector/lib/groups.ts";
 import type { Manifest } from "../collector/lib/manifest.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
+import { impact } from "../shared/impact.ts";
 import { DETAIL_CHUNK, encodeLayer, type Feature, spotOf } from "../shared/mapdata.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -36,6 +38,7 @@ const manifest: Manifest = read(join(DATA, "manifest.json"));
 const layers = planLayers(manifest, GROUPS);
 const now = Date.now();
 const recent: unknown[] = [];
+const events: { l: string; i: number; t: number; p: number; at: [number, number] | null }[] = [];
 /** West, south, east, north of the Baltic picture. */
 const BALTIC = [3, 53.5, 31, 72];
 interface Seen { l: string; i: number; at: [number, number]; t: number; p: Record<string, any> }
@@ -63,7 +66,16 @@ for (const layer of layers) {
     const { firstSeen: _f, key: _k, ...rest } = f.properties ?? {};
     return rest;
   });
-  const file = times.some(Boolean) ? { ...map, t: times } : map;
+  const levels = features.map((f) => impact(layer.id, f.properties ?? {}, now).level);
+  const file = { ...map, ...(times.some(Boolean) && { t: times }), ...(levels.some(Boolean) && { p: levels }) };
+  // What Play can go through: the last day's events, the ones that matter most first.
+  events.push(
+    ...times
+      .map((t, i) => ({ l: layer.id, i, t, p: levels[i], at: spotOf(map, i) }))
+      .filter((e) => e.at && e.p > 0 && e.t > now / 60_000 - 1440 && e.t <= now / 60_000)
+      .sort((a, b) => b.p - a.p || b.t - a.t)
+      .slice(0, 15),
+  );
   layer.v = hash([file, details]);
   write(`m/${layer.id}.${layer.v}.json`, file);
   for (let n = 0; n * DETAIL_CHUNK < details.length; n++)
@@ -152,7 +164,8 @@ const brief = [
   { name: "Sanctioned tankers", of: "shadow-fleet", total: ships.length, unit: "heard or seen in the past 7 days", items: ships.slice(0, 3).map((s) => line(s, s.p.title, [s.p.label, s.p.extra?.sanctioned_by && `listed by ${s.p.extra.sanctioned_by}`].filter(Boolean).join(", "))) },
   { name: "Sea warnings in force", of: "navigation-warnings", total: warnings.length, unit: military.length ? `of which ${military.length} military` : "none military", items: warnings.slice(0, 3).map((s) => line(s, s.p.title)) },
 ];
-const v = hash([recent, brief]);
+const v = hash([recent, brief, events]);
+write(`events.${v}.json`, events);
 write(`recent.${v}.json`, recent);
 write(`baltic.${v}.json`, brief);
 write("layers.json", { generatedAt: manifest.generatedAt, v, layers });

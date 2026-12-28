@@ -65,7 +65,15 @@
 </section>
 
 <div id="time" role="group" aria-label="Time window"></div>
+<div id="impact" role="group" aria-label="Show by impact"></div>
+<div id="player" role="group" aria-label="Play" hidden>
+  <p><strong id="play-at"></strong> <span id="play-what"></span></p>
+  <div><button id="play-pause">Pause</button><button id="play-next">Next</button><button id="play-stop">Stop</button></div>
+  <i id="play-part"></i>
+</div>
 <div id="mapbtns">
+  <button id="play" title="Fly through the latest events">Play</button>
+  <button id="impact-open" aria-expanded="false" aria-controls="impact">Impact</button>
   <button id="base" aria-expanded="false" aria-controls="bases">Style</button>
   <div id="bases" role="group" aria-label="Map style" hidden></div>
   <button id="zoom-in" aria-label="Zoom in">+</button>

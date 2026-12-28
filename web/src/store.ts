@@ -19,6 +19,8 @@ export interface Loaded {
   lon: Float32Array;
   lat: Float32Array;
   time: number[];
+  /** 0 to 3, see shared/impact.ts; empty when the layer has no events. */
+  level: number[];
   /** Live layers carry their details; the others fetch them on demand. */
   details?: Record<string, any>[];
 }
@@ -50,7 +52,7 @@ function first(c: any): [number, number] {
   while (Array.isArray(c[0])) c = c[0];
   return c;
 }
-export function put(id: string, features: Feature[], time: number[], details?: Record<string, any>[]) {
+export function put(id: string, features: Feature[], time: number[], details?: Record<string, any>[], level: number[] = []) {
   const n = features.length;
   const lon = new Float32Array(n);
   const lat = new Float32Array(n);
@@ -62,9 +64,9 @@ export function put(id: string, features: Feature[], time: number[], details?: R
     const [x, y] = first(f.geometry.coordinates);
     lon[i] = x;
     lat[i] = y;
-    f.properties = { l, i, v: p._v ?? p.v ?? 0.35, t: time[i] ?? 0 };
+    f.properties = { l, i, v: p._v ?? p.v ?? 0.35, t: time[i] ?? 0, p: level[i] ?? 0 };
   }
-  loaded.set(id, { features, lon, lat, time, details });
+  loaded.set(id, { features, lon, lat, time, level, details });
 }
 
 export function load(id: string): Promise<void> {
@@ -75,7 +77,7 @@ export function load(id: string): Promise<void> {
   if (!p) {
     p = getJson<MapFile>(`m/${key}.json`)
       // A refresh may have come in between: then the new version is what counts.
-      .then((m) => (byId.get(id)?.v === v ? put(id, decodeLayer(m).features, m.t ?? []) : load(id)))
+      .then((m) => (byId.get(id)?.v === v ? put(id, decodeLayer(m).features, m.t ?? [], undefined, m.p) : load(id)))
       .finally(() => pending.delete(key));
     pending.set(key, p);
   }

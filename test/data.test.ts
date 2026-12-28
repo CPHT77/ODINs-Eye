@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { Gazetteer } from "../collector/lib/gazetteer.ts";
 import { GROUPS } from "../collector/lib/groups.ts";
 import { lastLines, ship } from "../collector/sources/danish-waters-ships.ts";
+import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { FEEDS } from "../web/src/live.ts";
+import { pickRound } from "../web/src/play.ts";
 import { PRESETS } from "../web/src/themes.ts";
 
 const DATA = join(import.meta.dirname, "../web/public/data");
@@ -36,6 +38,24 @@ describe("Danish ship files", () => {
     expect(a.properties).toMatchObject({ title: "A", time: "2026-12-25T02:00:00Z", extra: { destination_broadcast: "AARHUS, DK", length_m: 120 } });
     // Private craft stay out.
     expect(ship(last.get("2")!)).toBeUndefined();
+  });
+});
+
+describe("impact", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  it("rates by size and forgets old news", () => {
+    const quake = (m: number, time: string) => impact("earthquakes", { value: m, time }, now).level;
+    expect([quake(6.4, "2026-12-28T10:00:00Z"), quake(4.9, "2026-12-28T10:00:00Z"), quake(3, "2026-12-28T10:00:00Z")]).toEqual([3, 2, 1]);
+    expect(quake(7, "2026-11-01T10:00:00Z")).toBe(1);
+    expect(impact("bike-share", { value: 9 }, now).level).toBe(0);
+  });
+  it("plays the past hour, and more when it was quiet", () => {
+    const at = (l: string, ago: number, p = 1) => ({ l, i: 0, t: now / 60_000 - ago, p, at: [ago, 0] as [number, number] });
+    expect(pickRound([at("a", 5), at("b", 20), at("c", 50), at("d", 90)], 0, now)).toMatchObject({ hours: 1, list: [{ l: "a" }, { l: "b" }, { l: "c" }] });
+    expect(pickRound([at("a", 5), at("b", 100), at("c", 200)], 0, now).hours).toBe(6);
+    // A date without a time of day is not "the past hours".
+    expect(pickRound([at("a", 720, 3)], 0, now)).toMatchObject({ hours: 24, list: [{ l: "a" }] });
+    expect(pickRound([at("a", 5, 1)], 3, now).list).toEqual([]);
   });
 });
 
@@ -77,6 +97,10 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
     const brief = read(`baltic.${v}.json`);
     expect(brief).toHaveLength(4);
     for (const b of brief) for (const x of b.items) expect(x.i, b.name).toBeLessThan(layers.find((l: any) => l.id === x.l).count);
+  });
+  it("has impact rules for layers that exist", () => {
+    const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);
+    expect(Object.keys(RULES).filter((id) => !known.has(id))).toEqual([]);
   });
   it("offers views made of layers that exist", () => {
     const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);

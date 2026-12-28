@@ -1,5 +1,6 @@
 import { AHEAD, ahead, current, DECISIONS, decisionText } from "../shared/decisions.ts";
 import { answer, lead, withAttacks } from "../shared/country.ts";
+import { isIn, placeById, PLACES } from "../shared/places.ts";
 import { pickBrief } from "../shared/brief.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -274,7 +275,19 @@ describe("country pages", () => {
   });
   it("does not turn a drone that was only seen into an incursion", () => {
     const sets = { airspace: set("airspace", "2022-01-01", []), sightings: set("sightings", "2026-10-15", [ev("2026-12-01", "DK")]) };
-    expect(lead("DK", "Denmark", sets, today)).toMatch(/^No confirmed drone incursion into Denmark.*1 report of drones seen, but none/);
+    expect(lead(placeById("DK"), sets, [], today)).toMatch(/^No confirmed drone incursion into Denmark.*1 report of drones seen, but none/);
+  });
+  it("does not say that nothing crossed the border where nobody keeps count", () => {
+    const sets = { airspace: set("airspace", "2022-01-01", []), sightings: set("sightings", "2026-10-15", []) };
+    expect(lead(placeById("CA"), sets, [], today)).toBe("No event of high impact in Canada in this site's sources for the past 30 days.");
+    expect(lead(placeById("FR"), sets, [{ title: "A", t: Date.parse(today) / 60_000, w: 50 }], today)).toBe("1 event of high impact in France in the past 30 days. The most serious was today: A.");
+  });
+  it("puts places and waters where they belong", () => {
+    expect(new Set(PLACES.map((p) => p.id)).size).toBe(12);
+    expect(placeById("eu").c).not.toContain("NO");
+    expect(isIn(placeById("middle-east"), undefined, [56, 26])).toBe(true);
+    expect(isIn(placeById("middle-east"), "RU", [56, 26])).toBe(false);
+    expect(isIn(placeById("PL"), undefined, [19, 55])).toBe(false);
   });
   it("says when there are too few cases to test", () => {
     const n = { from: "2024-01-01", to: today, PL: { cases: 4, hits: 3, chance: 0.2, hours: 3 }, RO: { cases: 41, hits: 17, chance: 0.16, hours: 7 } };

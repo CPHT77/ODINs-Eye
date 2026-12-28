@@ -42,9 +42,9 @@ reports give one: `shared/routes.ts` holds them, with their source, and they are
 
 An item is as fresh as its source. Most repositories update daily or hourly; each item shows its own time.
 
-## Statistics
+## Countries
 
-The Statistics page counts events per 30 days, 6 months and 12 months, by country and type. `scripts/build-history.ts`
+The Countries page counts events per 30 days, 6 months and 12 months, by country and type. `scripts/build-history.ts`
 writes its records.
 
 - **Airspace incursions** are in `collector/history/airspace-violations.csv`, compiled by hand from Wikipedia. Add new
@@ -56,7 +56,7 @@ writes its records.
 - **All high-impact events** is the site's own record. `reports` in `log.json` holds every report, `events` counts them once per event. Most sources forget events after days or weeks, so every refresh
   adds to `log.json`. It lives in the workflow's cache, with the published copy as backup.
 
-**By country** starts with a sentence that answers the question, and keeps confirmed incursions apart from drones that were
+**By place** has one page per country or region in `shared/places.ts`. Each starts with a sentence that answers the question, and keeps confirmed incursions apart from drones that were
 only seen (`shared/country.ts`). `jamming.json` keeps daily GPS jamming per country, because its source only has the latest
 day. `scripts/pattern.ts` tests by hand whether incursions into Poland and Romania come with heavy attacks next door.
 

@@ -1,5 +1,7 @@
 /** The Statistics page: how often something happened, where, and whether that is changing. Sums are in shared/history.ts. */
 import { choose, count, type Event, type EventSet, FEW, type HistoryFile, months, PERIODS, ranking, shift, typicalGap } from "../../shared/history.ts";
+import { answer, type Jamming, OFFICIAL } from "../../shared/country.ts";
+import { countryPage, type Extras } from "./country.ts";
 import { getJson } from "./store.ts";
 import type { Preset } from "./themes.ts";
 
@@ -22,22 +24,20 @@ const regions = new Intl.DisplayNames("en", { type: "region" });
 const placeName = (set: EventSet, c: string) => (set.place === "country" ? (regions.of(c) ?? c) : c);
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
-/** Counts by the authorities, which see more than a list of public reports. */
-const OFFICIAL: Record<string, { text: string; url: string }> = {
-  RO: { text: "Romania's defence ministry counted 30 drone entries from January to 3 October 2026, against 9 in all of 2025.", url: "https://en.lb.ua/news/2026/10/03/43928_romania_records_84_russian_drone.html" },
-  PL: { text: "Poland's National Security Bureau mapped 16 violations with drones and 16 with balloons from September to December 2025. It may count each object, where this list counts each event once.", url: "https://wpolityce.pl/polityka/749555-bbn-pokazalo-mapy-naruszen-naszej-przestrzeni-powietrznej" },
-};
-
 let sets: EventSet[] | undefined;
+let jamming: Jamming | undefined;
 let loading: Promise<void> | undefined;
-const pick = { set: "airspace", place: "PL", kind: "drone", days: 365 };
+const pick = { set: "airspace", place: "PL", kind: "drone", days: 365, /** The country whose page shows, or "" for all numbers. */ page: "DK" };
+let extras: Omit<Extras, "jamming" | "all">;
 
 function load() {
   loading ??= (async () => {
-    const [file, log] = await Promise.all([
+    const [file, log, jam] = await Promise.all([
       getJson<HistoryFile>("history.json", true),
       getJson<{ since: string; reports?: unknown[]; names: Record<string, string>; events: Event[] }>("log.json", true).catch(() => undefined),
+      getJson<Jamming>("jamming.json", true).catch(() => undefined),
     ]);
+    jamming = jam;
     sets = file.sets;
     if (log) sets.push({
       id: "log", name: "All high-impact events", unit: "events", kinds: log.names, place: "country", even: log.since,
@@ -74,7 +74,8 @@ export async function drawTeaser(open: () => void, view?: Preset) {
   box.hidden = false;
 }
 
-export async function drawStats() {
+export async function drawStats(more: typeof extras) {
+  extras = more;
   const body = $("stats-body");
   try {
     await load();
@@ -98,6 +99,19 @@ function draw(body: HTMLElement) {
     draw(body);
     if (focus) body.querySelector<HTMLElement>(`[data-k="${focus}"]`)?.focus();
   };
+  const modes = el("div", { class: "modes", role: "group", "aria-label": "Show" },
+    el("button", { "data-k": "mc", "aria-pressed": String(!!pick.page), onclick: again({ page: pick.page || "DK" }) }, "By country"),
+    el("button", { "data-k": "ma", "aria-pressed": String(!pick.page), onclick: again({ page: "" }) }, "All numbers"));
+  if (pick.page) {
+    const parts = countryPage(pick.page, sets!, today, {
+      ...extras, jamming,
+      all: (set, place) => { again({ page: "", set, place, kind: "" })(); $("stats").scrollTop = 0; },
+    }, (c) => again({ page: c })());
+    const strip = body.querySelector(".chips")?.scrollLeft ?? 0;
+    body.replaceChildren(modes, ...parts.filter((p): p is Node => !!p));
+    body.querySelector(".chips")!.scrollLeft = strip;
+    return;
+  }
   const places = [...new Set(set.events.flatMap((e) => e.c))].map((c): [string, string] => [c, placeName(set, c)]).sort((a, b) => a[1].localeCompare(b[1]));
   if (!places.some(([c]) => c === pick.place)) pick.place = "";
   const kinds = Object.entries(set.kinds).filter(([k]) => set.events.some((e) => e.k === k));
@@ -120,14 +134,16 @@ function draw(body: HTMLElement) {
   const bars = months(events, today, 24);
   const ranked = ranking(choose(set, "", pick.kind), today, pick.days);
   const open = set.events.filter((e) => e.open && e.d > from && (!pick.place || e.c.includes(pick.place)) && (!pick.kind || e.k === pick.kind));
-  const official = set.id === "airspace" && (!pick.kind || pick.kind === "drone") ? OFFICIAL[pick.place] : undefined;
+  const official = set.id === "airspace" && (!pick.kind || pick.kind === "drone") ? (OFFICIAL[pick.place] ?? []) : [];
 
   const parts = [
+    modes,
     el("div", { class: "st-tools" },
       select("Events", set.id, sets!.map((s) => [s.id, s.name]), (v) => again({ set: v, kind: v === "airspace" ? "drone" : "" })()),
       select(set.place === "country" ? "Country" : "Sea", pick.place, [["", set.place === "country" ? "All countries" : "All seas"], ...places], (v) => again({ place: v })()),
       kinds.length > 1 && select("Type", pick.kind, [["", "All types"], ...kinds], (v) => again({ kind: v })())),
     el("h3", { class: "st-title" }, `${set.name}, ${where}${kindName ? `: ${kindName.toLowerCase()}` : ""}`),
+    el("p", { class: "st-answer" }, answer(events, { one: set.unit.replace(/s$/, ""), many: set.unit, where: pick.place ? `${set.place === "sea" ? "in the" : "in"} ${where}` : `across ${where}`, days: pick.days, period: period.name, even: set.even, today })),
     tiles,
     el("div", { class: "st-cols" },
       el("div", {},
@@ -146,7 +162,7 @@ function draw(body: HTMLElement) {
         })) : el("p", { class: "empty" }, "None in this period."),
         el("h3", {}, "About these numbers"),
         el("p", { class: "prov" }, set.about),
-        official && el("p", { class: "prov" }, official.text, " ", link(official.url, "Source")),
+        ...official.map((o) => el("p", { class: "prov" }, o.text, " ", link(o.url, "Source"))),
         el("p", { class: "prov" }, "Source: ", link(set.source.url, set.source.name), `. Terms: ${set.source.terms}.`, set.checked ? ` List checked ${day(set.checked)}.` : "")),
     ),
     el("h3", {}, `Events, past ${period.name}`),

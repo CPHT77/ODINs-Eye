@@ -110,7 +110,10 @@ function go(tab: string) {
     else b.removeAttribute("aria-current");
   }
   if (tab === "sources") drawSources();
-  if (tab === "stats") drawStats();
+  if (tab === "stats") drawStats({
+    stories, open: openStory,
+    map: (c) => { const p = PRESETS.find((x) => x.id === ({ DK: "baltic", PL: "poland", DE: "germany", UA: "ukraine" } as Record<string, string>)[c]); return p && (() => choosePreset(p)); },
+  });
   if (tab === "today" || tab === "latest") $("dash").scrollTop = 0;
 }
 for (const box of ["tabs", "more"])
@@ -181,9 +184,16 @@ const presetIds = (p: Preset) =>
 
 /** The view picked last. It keeps its area while single layers are switched. */
 let chosen: Preset | undefined;
+function choosePreset(p: Preset) {
+  chosen = p;
+  closeCard();
+  go("map");
+  if (p.box) goTo(p.box);
+  only(presetIds(p));
+}
 function drawLayers() {
   $("presets").replaceChildren(
-    ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => { chosen = p; closeCard(); go("map"); if (p.box) goTo(p.box); only(presetIds(p)); } }, p.name)),
+    ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => choosePreset(p) }, p.name)),
   );
   const open = new Set([...$("themes").querySelectorAll("details[open]")].map((d) => (d as HTMLElement).dataset.theme));
   $("themes").replaceChildren(

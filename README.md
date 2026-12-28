@@ -52,6 +52,10 @@ writes its records.
 - **All high-impact events** is the site's own record. `reports` in `log.json` holds every report, `events` counts them once per event. Most sources forget events after days or weeks, so every refresh
   adds to `log.json`. It lives in the workflow's cache, with the published copy as backup.
 
+**By country** starts with a sentence that answers the question, and keeps confirmed incursions apart from drones that were
+only seen (`shared/country.ts`). `jamming.json` keeps daily GPS jamming per country, because its source only has the latest
+day. `scripts/pattern.ts` tests by hand whether incursions into Poland and Romania come with heavy attacks next door.
+
 ## Run it
 
 ```bash

@@ -1,6 +1,7 @@
 /**
  * Writes the records behind the Statistics page, in web/public/data. Runs after build-data.ts, which empties that folder.
  *   history.json  events by day and place: airspace violations, drone reports, ship attacks, major cyber attacks
+ *   jamming.json  per day and country, in how many map squares aircraft had poor GPS. Its source only has the latest day
  *   log.json      every high-impact event this site has shown. Its sources forget events after days or weeks, so the site
  *                 keeps them itself: each run adds to data/log.json (one entry per report, counted once per event), and to the copy on the published site (LOG_URL)
  *                 in case that is lost.
@@ -17,6 +18,7 @@ import { DRONE_REPO } from "../collector/sources/_drones.ts";
 import { firstCountry, headline, major } from "../collector/sources/major-cyber-attacks.ts";
 import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
+import type { Jamming } from "../shared/country.ts";
 import type { Event, EventSet, HistoryFile } from "../shared/history.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { incidents } from "../shared/stories.ts";
@@ -113,11 +115,12 @@ const ships: EventSet = {
     .sort(newest),
 };
 
+const SECTORS: [RegExp, string][] = [[/infrastructure/i, "infrastructure"], [/government/i, "government"], [/telecom/i, "telecom"], [/health/i, "health"]];
 const cyber: EventSet = {
   id: "cyber",
   name: "Major cyber attacks",
   unit: "attacks",
-  kinds: { all: "Attacks" },
+  kinds: { infrastructure: "Infrastructure", government: "Government", telecom: "Cloud and telecom", health: "Health", other: "Other sectors" },
   place: "country",
   even: "2026-12-01",
   about:
@@ -126,7 +129,7 @@ const cyber: EventSet = {
   events: parseCsv(await text("johnnyhall81/track-the-hacks", "data/incidents.csv"))
     .flatMap((r): Event[] => {
       const at = major(r) && gaz.country(firstCountry(r.region));
-      return at && /^\d{4}-\d\d-\d\d$/.test(r.date) ? [{ d: r.date, c: [at.iso2], k: "all", t: headline(r.event), u: web(r.url) }] : [];
+      return at && /^\d{4}-\d\d-\d\d$/.test(r.date) ? [{ d: r.date, c: [at.iso2], k: SECTORS.find(([x]) => x.test(r.sector))?.[1] ?? "other", t: headline(r.event), u: web(r.url) }] : [];
     })
     .sort(newest),
 };
@@ -153,6 +156,36 @@ if (process.env.LOG_URL) {
 const topo = read(join(ROOT, "node_modules/world-atlas/countries-50m.json"));
 const countryAt = countryFinder((feature(topo, topo.objects.countries) as any).features, (n) => gaz.country(n)?.iso2);
 const near = townFinder(read(join(ROOT, "collector/gazetteer/data/cities.json")));
+
+// ---------- GPS jamming by day ----------
+const jamFile = join(DATA, "jamming.json");
+const jams: Jamming[] = existsSync(jamFile) ? [read(jamFile)] : [];
+if (process.env.LOG_URL) {
+  try {
+    jams.push(JSON.parse(await fetchText(new URL("jamming.json", process.env.LOG_URL).href)));
+  } catch (e) {
+    if (!(e instanceof HttpError && e.status === 404) && !jams.length) throw e;
+    console.warn(`Published jamming figures: ${e}`);
+  }
+}
+const jamming: Jamming = { since: today, days: Object.assign({}, ...jams.map((j) => j.days)) };
+if (existsSync(join(DATA, "gps-jamming.geojson")))
+  for (const day of [new Map<string, [number, number]>()]) {
+    const squares = read(join(DATA, "gps-jamming.geojson")).features;
+    for (const f of squares) {
+      const [[x, y], , [x2, y2]] = f.geometry.coordinates[0];
+      const c = countryAt((x + x2) / 2, (y + y2) / 2);
+      if (!c || f.properties.value < 10) continue;
+      const [a, b] = day.get(c) ?? [0, 0];
+      day.set(c, [a + 1, b + Number(f.properties.value >= 50)]);
+    }
+    const d = String(squares[0]?.properties.time ?? "").slice(0, 10);
+    if (d) jamming.days[d] = Object.fromEntries(day);
+  }
+jamming.since = Object.keys(jamming.days).sort()[0] ?? today;
+writeFileSync(jamFile, JSON.stringify(jamming));
+writeFileSync(join(OUT, "jamming.json"), JSON.stringify(jamming));
+
 const manifest: Manifest = read(join(DATA, "manifest.json"));
 manifest.sources = manifest.sources.filter((s) => inFocus(GROUPS)(s.id));
 const key = (e: Event, title = e.t) => `${e.d}|${e.k}|${title.toLowerCase()}`;

@@ -1,3 +1,4 @@
+import { answer, lead, withAttacks } from "../shared/country.ts";
 import { pickBrief } from "../shared/brief.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -257,5 +258,26 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
   it("offers views made of layers that exist", () => {
     const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);
     expect(PRESETS.flatMap((p) => p.layers ?? []).filter((id) => !known.has(id))).toEqual([]);
+  });
+});
+
+describe("country pages", () => {
+  const today = "2026-12-28";
+  const ev = (d: string, c = "PL") => ({ d, c: [c], k: "drone", t: "x" });
+  const set = (id: string, even: string, events: any[]) => ({ id, name: id, unit: "x", kinds: {}, place: "country", even, about: "", source: {}, events }) as any;
+  it("answers first, and calls nothing a trend that is too small or cannot be compared", () => {
+    const o = { one: "incursion", where: "into Poland", days: 30, period: "30 days", today };
+    expect(answer([ev("2026-12-26")], { ...o, even: "2022-01-01" })).toBe("1 incursion into Poland in the past 30 days, against 0 in the 30 days before. That is too few to call a trend.");
+    expect(answer([ev("2026-12-26")], { ...o, even: "2026-12-01" })).toMatch(/cannot be compared/);
+    expect(answer([], { ...o, even: "2022-01-01" })).toBe("No incursions into Poland in the past 30 days, the same as in the 30 days before.");
+  });
+  it("does not turn a drone that was only seen into an incursion", () => {
+    const sets = { airspace: set("airspace", "2022-01-01", []), sightings: set("sightings", "2026-10-15", [ev("2026-12-01", "DK")]) };
+    expect(lead("DK", "Denmark", sets, today)).toMatch(/^No confirmed drone incursion into Denmark.*1 report of drones seen, but none/);
+  });
+  it("says when there are too few cases to test", () => {
+    const n = { from: "2024-01-01", to: today, PL: { cases: 4, hits: 3, chance: 0.2, hours: 3 }, RO: { cases: 41, hits: 17, chance: 0.16, hours: 7 } };
+    expect(withAttacks(n, "PL", "Poland").says).toMatch(/too few/);
+    expect(withAttacks(n, "RO", "Romania").says).toMatch(/17 of 41.*about 7\.$/);
   });
 });

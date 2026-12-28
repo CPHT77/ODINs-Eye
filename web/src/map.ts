@@ -266,7 +266,7 @@ export function setShown(map: maplibregl.Map, since: number, level: number) {
       map.setFilter(`${t}-${k}`, [
         "all", ["==", ["geometry-type"], g],
         ...(since || level || least
-          ? [["any", ...(calm && !least ? [["has", "b"]] : []), ["all", [">=", ["get", "t"], since], [">=", ["get", "p"], Math.max(level, least)]]]]
+          ? [["any", ...(calm && !least ? [["has", "b"], ["all", ["has", "x"], [">=", ["get", "t"], since]]] : []), ["all", [">=", ["get", "t"], since], [">=", ["get", "p"], Math.max(level, least)]]]]
           : []),
       ] as any);
 }

@@ -43,10 +43,21 @@ jobs:
       - run: npm run collect
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      # The feeds a visitor can add. They change slowly and there are hundreds, so every six hours is enough, and none of
+      # them may hold up the site.
+      - name: Read the extra feeds
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          if [ -z "$(find data/extra/manifest.json -mmin -350 2>/dev/null)" ]; then npm run collect -- --extra; fi
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run data
         env:
           # The published copy of the site's own event log, in case the cache above is gone.
           LOG_URL: https://cpht77.github.io/ODINs-Eye/data/log.json
+      - run: npm run feeds
+        continue-on-error: true
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

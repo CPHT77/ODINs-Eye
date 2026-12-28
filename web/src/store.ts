@@ -1,5 +1,6 @@
 /** The catalogue, the layers' data and which of them are on. No DOM in here. */
 import type { LayerEntry } from "../../shared/catalogue.ts";
+import type { Box, FeedEntry } from "../../shared/feeds.ts";
 import { BACKDROP } from "./themes.ts";
 import { DETAIL_CHUNK, decodeLayer, type Feature, type MapFile } from "../../shared/mapdata.ts";
 
@@ -13,6 +14,9 @@ export async function getJson<T>(path: string, fresh = false): Promise<T> {
 export interface Layer extends LayerEntry {
   /** Read straight from its publisher by the browser, see live.ts. */
   live?: { every: string; ok?: boolean; checked?: number };
+  /** A feed the reader has added, see shared/feeds.ts. */
+  extra?: true;
+  box?: Box;
 }
 export interface Loaded {
   features: Feature[];
@@ -36,13 +40,43 @@ export let version = "";
 const chunks = new Map<string, Promise<Record<string, any>[]>>();
 const pending = new Map<string, Promise<void>>();
 
-export function setCatalogue(at: string, v: string, list: Layer[]) {
-  generatedAt = at;
-  version = v;
-  const live = layers.filter((l) => l.live);
-  layers = [...live, ...list.filter((l) => l.sources.some((s) => s.count > 0))];
+/** Every feed that can be added, once somebody asks for them. */
+export let feeds: FeedEntry[] = [];
+export let feedsReadAt = "";
+/** The feeds this reader has added, kept on the device. */
+export const added = new Set<string>();
+const ADDED = "odins-eye:feeds";
+try {
+  for (const id of JSON.parse(localStorage.getItem(ADDED) ?? "[]")) if (typeof id === "string") added.add(id);
+} catch {}
+let core: Layer[] = [];
+export async function readFeeds() {
+  const f = await getJson<{ readAt: string; feeds: FeedEntry[] }>("feeds.json", true);
+  feeds = f.feeds;
+  feedsReadAt = f.readAt;
+  list();
+}
+/** Adds a feed to the layers or takes it away. A link may bring one for this visit only. */
+export function addFeed(id: string, on: boolean, keep = true) {
+  if (on) added.add(id);
+  else {
+    added.delete(id);
+    loaded.delete(id);
+  }
+  if (keep) try { localStorage.setItem(ADDED, JSON.stringify([...added])); } catch {}
+  list();
+}
+function list() {
+  layers = [...layers.filter((l) => l.live), ...core, ...feeds.filter((f) => added.has(f.id))];
   byId.clear();
   for (const l of layers) byId.set(l.id, l);
+}
+
+export function setCatalogue(at: string, v: string, all: Layer[]) {
+  generatedAt = at;
+  version = v;
+  core = all.filter((l) => l.sources.some((s) => s.count > 0));
+  list();
 }
 export function addLayer(l: Layer) {
   layers = [l, ...layers];
@@ -65,7 +99,7 @@ export function put(id: string, features: Feature[], time: number[], details?: R
     const [x, y] = first(f.geometry.coordinates);
     lon[i] = x;
     lat[i] = y;
-    f.properties = { l, i, v: p._v ?? p.v ?? 0.35, t: time[i] ?? 0, p: level[i] ?? 0, ...(BACKDROP.has(l) && { b: 1 }) };
+    f.properties = { l, i, v: p._v ?? p.v ?? 0.35, t: time[i] ?? 0, p: level[i] ?? 0, ...(BACKDROP.has(l) && { b: 1 }), ...(byId.get(l)?.extra && { x: 1 }) };
   }
   loaded.set(id, { features, lon, lat, time, level, details });
 }

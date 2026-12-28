@@ -13,7 +13,8 @@ import { FEEDS, startLive } from "./live.ts";
 import { bringNear, addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
 import { createPlayer, type Event as Playable, NEAR, pickRound, type Stop } from "./play.ts";
 import { drawStats, drawTeaser } from "./stats.ts";
-import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
+import { drawFeeds, setupFeeds } from "./feeds.ts";
+import { active, added, addFeed, byId, details, feeds, forget, generatedAt, getJson, type Layer, layers, load, loaded, readFeeds, setCatalogue, version } from "./store.ts";
 import { BACKDROP, BEARS_ON, inRegion, NONE, ALL, type Preset, PRESETS, THEMES } from "./themes.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -100,16 +101,18 @@ function save() {
 
 // ---------- panels ----------
 /** Which button at the bottom leads to a screen, for those that have none of their own. */
-const UNDER: Record<string, string> = { item: "map", latest: "more", layers: "more", sources: "more" };
+const UNDER: Record<string, string> = { item: "map", latest: "more", layers: "more", sources: "more", feeds: "more" };
 function go(tab: string) {
   document.body.dataset.tab = tab;
   $("sources").hidden = tab !== "sources";
   $("stats").hidden = tab !== "stats";
+  $("feeds").hidden = tab !== "feeds";
   for (const b of $("tabs").querySelectorAll("button")) {
     if (b.dataset.go === (UNDER[tab] ?? tab)) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
   if (tab === "sources") drawSources();
+  if (tab === "feeds") drawFeeds();
   if (tab === "stats") drawStats({
     stories, open: openStory,
     decisions: (p) => decisions.filter((x) => (p.id === "eu" && x.eu) || x.c.some((c) => p.c.includes(c))).map((x) => decisionItem(x, { copy: (text) => copy(text, "Brief copied") })),
@@ -131,11 +134,28 @@ for (const box of ["tabs", "more"])
   });
 $("sources-close").addEventListener("click", () => go("map"));
 $("stats-close").addEventListener("click", () => go("map"));
+$("feeds-close").addEventListener("click", () => go("map"));
+$("feeds-open").addEventListener("click", () => go("feeds"));
+setupFeeds({
+  async pick(id, on) {
+    if (on) addFeed(id, true);
+    await setOn([id], on);
+    if (!on) addFeed(id, false);
+    drawLayers();
+    dashboard();
+    save();
+  },
+  show(f) {
+    go("map");
+    if (!active.has(f.id)) setOn([f.id], true);
+    if (f.box) goTo(f.box[2] - f.box[0] > 150 ? [-150, -50, 170, 72] : f.box);
+  },
+});
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (player.on) player.stop();
   else if (!$("bases").hidden) openBases(false);
-  else if (!$("sources").hidden || !$("stats").hidden) go("map");
+  else if (!$("sources").hidden || !$("stats").hidden || !$("feeds").hidden) go("map");
   else closeCard();
 });
 let toastTimer = 0;
@@ -179,13 +199,14 @@ async function setOn(ids: string[], on: boolean) {
   dashboard();
   save();
 }
-async function only(ids: string[]) {
-  const want = new Set(ids);
+/** The feeds a reader has added and left on stay on, whichever view they pick. */
+async function only(ids: string[], keep = true) {
+  const want = new Set([...ids, ...(keep ? [...active].filter((id) => byId.get(id)?.extra) : [])]);
   await setOn([...active].filter((id) => !want.has(id)), false);
   await setOn(ids.filter((id) => !active.has(id)), true);
 }
 const presetIds = (p: Preset) =>
-  layers.filter((l) => (p.layers ? p.layers.includes(l.id) : p.themes ? p.themes.includes(l.theme) : true)).map((l) => l.id);
+  layers.filter((l) => (!l.extra || p.id === "all") && (p.layers ? p.layers.includes(l.id) : p.themes ? p.themes.includes(l.theme) : true)).map((l) => l.id);
 
 /** The view picked last. It keeps its area while single layers are switched. */
 let chosen: Preset | undefined;
@@ -200,11 +221,15 @@ function drawLayers() {
   $("presets").replaceChildren(
     ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => choosePreset(p) }, p.name)),
   );
-  $("layer-sets").replaceChildren(...[ALL, NONE].map((p) => h("button", { class: "plain", onclick: () => { chosen = undefined; only(presetIds(p)); } }, p.id === "all" ? "Turn all on" : "Turn all off")));
+  $("layer-sets").replaceChildren(...[ALL, NONE].map((p) => h("button", { class: "plain", onclick: () => { chosen = undefined; only(presetIds(p), false); } }, p.id === "all" ? "Turn all on" : "Turn all off")));
+  const mine = layers.filter((l) => l.extra).sort((a, b) => a.name.localeCompare(b.name));
+  $("mine").replaceChildren(...(mine.length ? [h("h3", {}, "Added by you"), ...mine.map((l) => h("label", { class: "lay" },
+    h("input", { type: "checkbox", "data-layer": l.id, color: THEMES[l.theme].color, onchange: (e: Event) => setOn([l.id], (e.target as HTMLInputElement).checked) }),
+    h("span", {}, l.name), h("span", { class: "n" }, num(l.count))))] : []));
   const open = new Set([...$("themes").querySelectorAll("details[open]")].map((d) => (d as HTMLElement).dataset.theme));
   $("themes").replaceChildren(
-    ...themeIds.filter((t) => layers.some((l) => l.theme === t)).map((t) => {
-      const list = layers.filter((l) => l.theme === t).sort((a, b) => a.name.localeCompare(b.name));
+    ...themeIds.filter((t) => layers.some((l) => l.theme === t && !l.extra)).map((t) => {
+      const list = layers.filter((l) => l.theme === t && !l.extra).sort((a, b) => a.name.localeCompare(b.name));
       const box = h("details", { "data-theme": t, open: open.has(t) },
         h("summary", {}, h("span", { class: "dot", color: THEMES[t].color }), THEMES[t].name, h("span", { class: "n" })));
       const fill = () => {
@@ -231,15 +256,15 @@ function drawLayers() {
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 /** Brings ticks, counts and pressed buttons in line with what is on. */
 function marks() {
-  for (const i of $("themes").querySelectorAll<HTMLInputElement>("[data-layer]")) i.checked = active.has(i.dataset.layer!);
+  for (const i of $("layers").querySelectorAll<HTMLInputElement>("[data-layer]")) i.checked = active.has(i.dataset.layer!);
   for (const n of $("themes").querySelectorAll<HTMLElement>("[data-count]")) n.textContent = num(byId.get(n.dataset.count!)?.count ?? 0);
   for (const d of $("themes").querySelectorAll<HTMLElement>("details")) {
-    const list = layers.filter((l) => l.theme === d.dataset.theme);
+    const list = layers.filter((l) => l.theme === d.dataset.theme && !l.extra);
     d.querySelector(".n")!.textContent = `${list.filter((l) => active.has(l.id)).length} of ${list.length}`;
   }
   for (const b of $("presets").querySelectorAll("button")) {
     const ids = presetIds(PRESETS.find((p) => p.id === b.dataset.preset)!);
-    const on = ids.length === active.size && ids.every((id) => active.has(id));
+    const on = ids.length === [...active].filter((id) => !byId.get(id)?.extra).length && ids.every((id) => active.has(id));
     // Two views can have the same layers and differ in region only.
     b.setAttribute("aria-pressed", String(on && (chosen?.id === b.dataset.preset || !chosen || !same(ids, presetIds(chosen)))));
   }
@@ -299,19 +324,20 @@ function drawStale() {
 function dashboard() {
   drawStale();
   const sees = viewTest(map);
-  const perTheme = new Map<Theme, number>();
+  const perTheme = new Map<Theme | "added", number>();
   let shown = 0;
   for (const id of active) {
     const d = loaded.get(id);
     // What lies there every day is not counted: thousands of ships would hide the events.
     if (!d || BACKDROP.has(id)) continue;
-    const theme = byId.get(id)!.theme;
+    const { theme: own, extra } = byId.get(id)!;
+    const theme = extra ? "added" : own;
     let n = 0;
-    for (let i = 0; i < d.lon.length; i++) if ((!since || (d.time[i] ?? 0) >= since) && (!least || (d.level[i] ?? 0) >= least) && inRegion(chosen, [d.lon[i], d.lat[i]], d.details?.[i]?.c) && sees(d.lon[i], d.lat[i])) n++;
+    for (let i = 0; i < d.lon.length; i++) if ((!since || (d.time[i] ?? 0) >= since) && (!least || extra || (d.level[i] ?? 0) >= least) && inRegion(chosen, [d.lon[i], d.lat[i]], d.details?.[i]?.c) && sees(d.lon[i], d.lat[i])) n++;
     shown += n;
     perTheme.set(theme, (perTheme.get(theme) ?? 0) + n);
   }
-  const all = layers.filter((l) => !l.live).flatMap((l) => l.sources);
+  const all = layers.filter((l) => !l.live && !l.extra).flatMap((l) => l.sources);
   const good = all.filter((s) => s.status === "ok").length;
   const fig = (n: string, text: string) => h("div", {}, h("b", {}, n), h("span", {}, text));
   $("figures").replaceChildren(
@@ -325,9 +351,9 @@ function dashboard() {
   $("inview").replaceChildren(
     ...(rows.length
       ? rows.map(([t, n]) => {
-          const bar = h("i", { color: THEMES[t].color });
+          const bar = h("i", { color: t === "added" ? "#a9b1ae" : THEMES[t].color });
           bar.style.width = `${(n / max) * 100}%`;
-          return h("div", { class: "row" }, h("span", {}, THEMES[t].name), h("span", {}, num(n)), bar);
+          return h("div", { class: "row" }, h("span", {}, t === "added" ? "Feeds added by you" : THEMES[t].name), h("span", {}, num(n)), bar);
         })
       : [h("p", { class: "empty" }, active.size ? `Nothing ${least ? "of this impact " : ""}from these layers here. Zoom out${least ? ", show everything" : ""} or pick another time window.` : "No layers are on. Choose a view such as Baltic picture.")]),
   );
@@ -403,7 +429,8 @@ async function show(list: Hit[], k: number, fly = false, rate = impact as typeof
   const feed = FEEDS.find((f) => f.id === id);
   const url = web(d.url);
   const img = web(d.image);
-  const rated = rate(id, d);
+  // A feed added by the reader is shown as it is: its events are not weighed.
+  const rated = layer.extra ? { level: 0 as const, why: "", watch: undefined } : rate(id, d);
   const { level } = rated;
   const route = level === 3 ? routeOf(id, d, at) : undefined;
   // The story knows more than one report: the item that leads it speaks for all of them.
@@ -680,14 +707,19 @@ if (cat) {
       dashboard();
     }
     marks();
-   
   });
+  // Feeds this reader has added, or that came with a link.
+  const missing = asked.has("on") ? first.on!.filter((id) => !byId.has(id)) : [];
+  if (added.size || missing.length) {
+    await readFeeds().catch(() => {});
+    for (const id of missing) if (feeds.some((f) => f.id === id)) addFeed(id, true, false);
+  }
   drawLayers();
- 
   setHours(WINDOWS.some(([n]) => n === first.h) ? first.h! : 0);
   setLeast(SHOWN.some(([n]) => n === first.p) ? first.p! : 3);
   const wanted = first.on ?? presetIds(PRESETS[0]);
-  chosen = PRESETS.find((p) => presetIds(p).length === wanted.length && presetIds(p).every((id) => wanted.includes(id)));
+  const plainOn = wanted.filter((id) => !byId.get(id)?.extra);
+  chosen = PRESETS.find((p) => presetIds(p).length === plainOn.length && presetIds(p).every((id) => plainOn.includes(id)));
   addBase(map, base).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
   await readRecent();
   today();
@@ -714,6 +746,7 @@ async function refresh(): Promise<boolean> {
   if (!next || next.v === version || swapping) return false;
   swapping = true;
   try {
+    if (feeds.length) await readFeeds().catch(() => {});
     setCatalogue(next.generatedAt, next.v, next.layers);
     for (const id of active) if (!byId.has(id)) active.delete(id);
     forget();

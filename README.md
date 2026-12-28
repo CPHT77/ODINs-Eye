@@ -19,7 +19,11 @@ the same file lists public dates to come, which are also published as a calendar
 
 `shared/focus.ts` lists the layers the site shows and the least impact an item needs. The collector can read almost 600
 more sources, such as fuel prices, river levels, earthquakes and local power cuts far away. They are off, but their code is still in
-`collector/sources`. To bring one back, add its id to that list.
+`collector/sources`. To make one part of the site, add its id to that list.
+
+Readers can add the others for themselves under **Add data feeds**. `npm run collect -- --extra` reads them every six
+hours, `scripts/build-feeds.ts` packs those that still deliver, and the choice is kept on the reader's device. They are
+shown as they are: no impact rating, no place in Today, Play or the statistics (`shared/feeds.ts`).
 
 Ships, cables, pipelines, wind farms and power plants are there every day, so they are drawn faint, as a backdrop. Next to
 an event that bears on them they are drawn in full. The map starts with high-impact events only.
@@ -66,6 +70,7 @@ npm install
 mkdir -p data
 npm run collect   # GITHUB_TOKEN avoids GitHub's limit for about 35 sources that list folders
 npm run data
+npm run collect -- --extra && npm run feeds   # optional: the feeds a reader can add
 npm run dev
 ```
 

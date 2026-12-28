@@ -218,6 +218,8 @@ export function createAnim(map: maplibregl.Map, still: () => boolean) {
       if (!now) return;
       now = undefined;
       cancelAnimationFrame(frame);
+      // The last picture left the canvas shifted and scaled to its place: cleared like that, most of it would stay.
+      c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, canvas.width, canvas.height);
     },
   };

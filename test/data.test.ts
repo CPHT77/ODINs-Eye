@@ -10,9 +10,10 @@ import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { FEEDS } from "../web/src/live.ts";
 import { routeOf } from "../shared/routes.ts";
-import { stories } from "../shared/stories.ts";
+import { incidents, stories } from "../shared/stories.ts";
+import { fields, kind, tidy } from "../shared/words.ts";
 import { pickRound } from "../web/src/play.ts";
-import { PRESETS } from "../web/src/themes.ts";
+import { inRegion, PRESETS } from "../web/src/themes.ts";
 
 const DATA = join(import.meta.dirname, "../web/public/data");
 const read = (f: string) => JSON.parse(readFileSync(join(DATA, f), "utf8"));
@@ -117,6 +118,48 @@ describe("stories", () => {
     const now = Date.now();
     const at = (s: number, h: number) => ({ l: war, i: h, t: now / 60_000 - h * 60, p: 3, at: [h * 5, 0] as [number, number], s });
     expect(pickRound([at(1, 30), at(1, 5), at(2, 8), at(1, 200)], 168, now).list).toMatchObject([{ i: 5, more: 1 }, { i: 8, more: 0 }]);
+  });
+});
+
+describe("counting events", () => {
+  const told = (l: string, days: number, at: [number, number], title: string, label = "") => ({ l, t: 50_000 - days * 1440, at, p: { title, label, extra: {} } });
+  const war = "conflict-events";
+  it("counts many headlines about one killing once", () => {
+    const s = incidents([
+      told(war, 0.4, [35.9, 33.85], "Hezbollah Confirms Military Chief Killed as Israel Strikes Bekaa"),
+      told(war, 0.7, [35.5, 33.89], "Israeli airstrike kills top Hezbollah military commander as Eisenkot government takes over"),
+      told(war, 1.7, [35.5, 33.89], "Israel kills Hezbollah chief of staff in strike near Beirut"),
+    ]);
+    expect(new Set(s).size).toBe(1);
+  });
+  it("counts every ship, and an attack that comes a week later", () => {
+    const ship = "merchant-ship-attacks";
+    const s = incidents([
+      told(ship, 2, [29.8, 45.1], "Oris Sofi (Oil/chemical tanker)"), told(ship, 2, [29.8, 45.2], "GMA Sultan (General cargo ship)"),
+      told(war, 2, [29.8, 45.2], "Drones strike merchant ships near Sulina", "naval"),
+      told(war, 0, [46.7, 24.7], "Missile debris kills 2 in Riyadh"), told(war, 1, [46.7, 24.7], "Missile debris kills two in Riyadh"), told(war, 9, [46.7, 24.7], "Projectile hits a tower in Riyadh"),
+    ]);
+    expect(new Set(s).size).toBe(4);
+    expect(s[3]).toBe(s[4]);
+  });
+});
+
+describe("words", () => {
+  const near = () => "Suwałki";
+  it("names things the way a reader would", () => {
+    expect(tidy("gps-jamming", { title: "GPS interference near 54.25°, 23.25°", value: 99.3, extra: { aircraft: 148 } }, [23, 54], near)).toMatchObject({ title: "GPS jamming near Suwałki", label: "99% of 148 aircraft had poor GPS" });
+    // One object, one name, wherever it shows.
+    expect(tidy("drone-incidents", { title: "Pihtipudas area", time: "2026-12-23", extra: { latest: "Jets shoot down a suspected drone" } }, [25.6, 63.4], near)).toMatchObject({ title: "Russian cruise missile shot down over Finland", extra: { place: "Pihtipudas area", latest: "Russian cruise missile shot down over Finland" } });
+    expect(kind("conflict-events", "air")).toBe("Air strike");
+    expect(fields({ level: "high", latest_kind: "conflict", outlet: "BBC", deaths: "?", sea: "Black Sea" })).toEqual([["Published by", "BBC"], ["Sea", "Black Sea"]]);
+  });
+});
+
+describe("regions", () => {
+  it("keep a view to its own part of the world", () => {
+    const by = (id: string) => PRESETS.find((p) => p.id === id);
+    expect([inRegion(by("ukraine"), [30.5, 50.4], "UA"), inRegion(by("ukraine"), [34.4, 31.4], "PS"), inRegion(by("ukraine"), [28.3, 48.2], "MD")]).toEqual([true, false, false]);
+    expect([inRegion(by("baltic"), [18, 56]), inRegion(by("baltic"), [25.6, 63.4], "FI"), inRegion(by("world"), [34, 31], "PS")]).toEqual([true, true, true]);
   });
 });
 

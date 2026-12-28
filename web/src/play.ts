@@ -1,7 +1,7 @@
 /** Play: flies from one recent event to the next. Knows nothing of the page; main.ts gives it what it needs. */
 import type * as maplibregl from "maplibre-gl";
 
-export interface Event { l: string; i: number; t: number; p: number; at: [number, number]; /** Number of the story it tells (shared/stories.ts). */ s?: number }
+export interface Event { l: string; i: number; t: number; p: number; at: [number, number]; /** Number of the story it tells (shared/stories.ts). */ s?: number; /** Country. */ c?: string }
 /** A stop stands for its whole story: `more` counts the other reports of it in the same period. */
 export type Stop = Event & { more: number };
 /** `of` counts the stories that would qualify, `list` holds those that are played. */

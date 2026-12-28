@@ -1,6 +1,7 @@
 /** The Statistics page: how often something happened, where, and whether that is changing. Sums are in shared/history.ts. */
 import { choose, count, type Event, type EventSet, FEW, type HistoryFile, months, PERIODS, ranking, shift, typicalGap } from "../../shared/history.ts";
 import { getJson } from "./store.ts";
+import type { Preset } from "./themes.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
 /** Builds an element. Text always goes in as text, never as HTML. */
@@ -35,12 +36,12 @@ function load() {
   loading ??= (async () => {
     const [file, log] = await Promise.all([
       getJson<HistoryFile>("history.json", true),
-      getJson<{ since: string; names: Record<string, string>; events: Event[] }>("log.json", true).catch(() => undefined),
+      getJson<{ since: string; reports?: unknown[]; names: Record<string, string>; events: Event[] }>("log.json", true).catch(() => undefined),
     ]);
     sets = file.sets;
     if (log) sets.push({
       id: "log", name: "All high-impact events", unit: "events", kinds: log.names, place: "country", even: log.since,
-      about: `Every event this site has rated high since ${day(log.since)}, when it began to keep them. Most sources forget events after days or weeks, so this record becomes useful with time. Events at sea have no country.`,
+      about: `Every event this site has rated high since ${day(log.since)}, when it began to keep them. Several reports about one event count once. Most sources forget events after days or weeks, so this record becomes useful with time. Events at sea have no country.`,
       source: { name: "ODIN's EYE", url: "https://github.com/CPHT77/ODINs-Eye", terms: "those of each source" },
       events: log.events,
     });
@@ -52,17 +53,21 @@ function load() {
 }
 
 /** A short answer on the dashboard, with the way in. */
-export async function drawTeaser(open: () => void) {
+export async function drawTeaser(open: () => void, view?: Preset) {
   try {
     await load();
   } catch {
     return;
   }
   const set = sets!.find((s) => s.id === "airspace")!;
-  const events = choose(set, "", "drone");
+  const all = choose(set, "", "drone");
+  const own = view?.countries;
+  const events = own ? all.filter((e) => e.c.some((c) => own.includes(c))) : all;
   const box = $("stats-teaser");
+  // Ukraine is at war, so nothing there counts as an incursion.
+  if (own && !events.length) return void (box.hidden = true);
   box.replaceChildren(
-    el("h2", {}, "Drone incursions"),
+    el("h2", {}, own ? `Drone incursions ${view!.region}` : "Drone incursions, all countries"),
     el("div", { class: "st-mini" }, ...PERIODS.map((p) => el("div", {}, el("b", {}, String(count(events, todayUtc(), p.days, set.even).now)), el("span", {}, p.name)))),
     el("button", { class: "plain", onclick: open }, "Open statistics"),
   );
@@ -157,7 +162,7 @@ function draw(body: HTMLElement) {
 function list(set: EventSet, events: Event[], none: string) {
   if (!events.length) return el("p", { class: "empty" }, none);
   const row = (e: Event) => el("li", {}, el("time", {}, day(e.d)), el("span", {}, e.t,
-    el("small", {}, [e.c.map((c) => placeName(set, c)).join(", "), Object.keys(set.kinds).length > 1 && set.kinds[e.k], e.by && `from ${placeName(set, e.by)}`].filter(Boolean).join(" · "), e.u ? " · " : "", e.u ? link(e.u, "Source") : "")));
+    el("small", {}, [e.c.map((c) => placeName(set, c)).join(", "), Object.keys(set.kinds).length > 1 && set.kinds[e.k], e.by && `from ${placeName(set, e.by)}`, e.n && `${e.n} reports`].filter(Boolean).join(" · "), e.u ? " · " : "", e.u ? link(e.u, "Source") : "")));
   const box = el("ol", { class: "st-list" }, ...events.slice(0, 20).map(row));
   if (events.length <= 20) return box;
   const more = el("button", { class: "plain", onclick: () => { more.remove(); box.append(...events.slice(20).map(row)); } }, `Show all ${events.length}`);

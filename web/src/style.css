@@ -26,6 +26,7 @@ input::placeholder{color:var(--soft);opacity:1}
 #top{position:fixed;z-index:4;top:0;left:0;width:340px;background:var(--panel);padding:calc(14px + var(--t)) 16px 12px calc(16px + var(--l))}
 h1{font:700 25px/1 var(--head);display:flex;align-items:center;gap:9px;margin-bottom:12px}
 h1 svg{width:32px;height:32px;flex:none}
+#stale{grid-column:1/-1;background:#f2cf4d;color:#1d2324;font-weight:600;font-size:14px;line-height:1.35;border-radius:6px;padding:8px 11px;margin-bottom:10px}
 .find{position:relative}
 #found{position:absolute;top:50px;left:0;right:0;background:var(--raise);border:1px solid var(--line);border-radius:6px;max-height:min(60vh,420px);overflow:auto;box-shadow:0 12px 30px #0008}
 #found button{display:block;width:100%;padding:11px 12px;border-bottom:1px solid var(--line)}
@@ -135,7 +136,7 @@ h1 svg{width:32px;height:32px;flex:none}
 @media(max-width:760px){
   #top{width:auto;right:0;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:calc(8px + var(--t)) 12px 8px}
   .presets{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none}.presets button{flex:none}
-  h1{margin:0;font-size:0;gap:0}
+  h1{margin:0;font-size:0;gap:0}#stale{margin:0}
   #tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:7;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--b)}
   #tabs button{height:54px;text-align:center;color:var(--soft);font-weight:550;border-top:3px solid transparent}
   #tabs [aria-current=page]{color:var(--ink);border-top-color:var(--ink)}

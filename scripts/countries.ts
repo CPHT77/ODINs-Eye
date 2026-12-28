@@ -18,3 +18,17 @@ export function countryFinder(features: any[], code: (name: string) => string | 
   });
   return (x: number, y: number) => parts.find(({ rings }) => inside(x, y, rings[0]) && !rings.slice(1).some((r) => inside(x, y, r)))?.iso;
 }
+
+/** Name of the nearest town of some size, for things that come as a position or a grid square. */
+export function townFinder(cities: [string, string, string, string, number, number, number][], least = 60_000) {
+  const big = cities.filter((c) => c[6] >= least);
+  return ([lon, lat]: [number, number]) => {
+    let best = "";
+    let d = Infinity;
+    for (const c of big) {
+      const k = ((c[5] - lon) * Math.cos((lat * Math.PI) / 180)) ** 2 + (c[4] - lat) ** 2;
+      if (k < d) [d, best] = [k, c[0]];
+    }
+    return best;
+  };
+}

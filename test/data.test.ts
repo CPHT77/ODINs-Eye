@@ -13,6 +13,7 @@ import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { DETAIL_CHUNK, decodeLayer, encodeLayer } from "../shared/mapdata.ts";
 import { boxOf, isAlive } from "../shared/feeds.ts";
+import { pickTenders, subjectOf } from "../shared/tenders.ts";
 import { FEEDS } from "../web/src/live.ts";
 import { routeOf } from "../shared/routes.ts";
 import { incidents, stories } from "../shared/stories.ts";
@@ -257,6 +258,28 @@ describe.runIf(existsSync(join(DATA, "layers.json")))("built data", () => {
   it("offers views made of layers that exist", () => {
     const known = new Set([...layers.map((l: any) => l.id), ...FEEDS.map((f) => f.id)]);
     expect(PRESETS.flatMap((p) => p.layers ?? []).filter((id) => !known.has(id))).toEqual([]);
+  });
+});
+
+describe("tenders", () => {
+  const n = (id: string, title: string, more = {}) => ({ "publication-number": id, "notice-title": { eng: `Poland – Kind – ${title}` }, "buyer-name": { pol: ["Buyer"] }, "buyer-country": ["POL"],
+    "publication-date": "2026-12-20+01:00", "notice-type": "cn-standard", "classification-cpv": ["35730000"], "deadline-receipt-tender-date-lot": ["2027-01-20+01:00"], ...more });
+  const today = "2026-12-28";
+  it("takes counter-drone work from any buyer, and military systems from military buyers", () => {
+    expect(subjectOf(n("1", "Dostawa urządzenia do detekcji i neutralizacji bezzałogowych statków"))).toBe("counter");
+    expect(subjectOf(n("1", "Sistem pasiv C-UAS 2026"))).toBe("counter");
+    expect(subjectOf(n("1", "Survey drone", { "classification-cpv": ["35613000"], "main-activity": ["education"] }))).toBeUndefined();
+    expect(subjectOf(n("1", "Drony FPV", { "classification-cpv": ["35613000"], "main-activity": ["defence"] }))).toBe("drones");
+    expect(subjectOf(n("1", "Meteorological radar", { "classification-cpv": ["38115000"] }))).toBeUndefined();
+  });
+  it("lists the latest notice of each, open ones only, soonest first", () => {
+    const list = pickTenders([
+      n("1", "C-UAS A", { "publication-date": "2026-11-20+01:00" }), n("2", "C-UAS A"), n("3", "C-UAS late", { "deadline-receipt-tender-date-lot": ["2026-12-27+01:00"] }),
+      n("4", "C-UAS soon", { "deadline-receipt-tender-date-lot": undefined, "deadline-receipt-request-date-lot": ["2027-01-05+01:00"] }), n("5", "C-UAS question", { "notice-type": "pin-only", "deadline-receipt-tender-date-lot": undefined }),
+    ], today);
+    expect(list.map((t) => t.id)).toEqual(["4", "2", "5"]);
+    expect(list[0].first).toBe(true);
+    expect(list[2]).toMatchObject({ early: true, closes: undefined });
   });
 });
 

@@ -15,6 +15,10 @@ written by hand from public reports. Each says how far it has come, from a propo
 than its sources do. An entry drops off after 45 days, unless `keep` says that the programme is still under way. `AHEAD` in
 the same file lists public dates to come, which are also published as a calendar, `data/dates.ics`.
 
+**Open tenders**, below the decisions, come from TED, the EU's tender site, which allows reuse. `scripts/read-tenders.ts`
+asks for them and `shared/tenders.ts` sorts them by rules: counter-drone, electronic warfare, radar, military drones and
+command systems, for all of Europe. English titles for the most common ones are written by hand there.
+
 ## What is on the map
 
 `shared/focus.ts` lists the layers the site shows and the least impact an item needs. The collector can read almost 600

@@ -1,6 +1,7 @@
 /** The Today screen: the few stories that matter most, short enough to read in a minute. What to pick is in shared/brief.ts. */
 import { BRIEF_DAYS, news, pickBrief, sentences, type Story, sumUp, SURE } from "../../shared/brief.ts";
 import { type Ahead, ahead, current, type Decision, decisionText, related, STAGES, THEMES_OF } from "../../shared/decisions.ts";
+import { SUBJECTS, type Tender } from "../../shared/tenders.ts";
 import { h, link } from "./dom.ts";
 import { getJson, version } from "./store.ts";
 
@@ -8,11 +9,13 @@ export let stories: Story[] = [];
 let byRef = new Map<string, Story>();
 export let decisions: Decision[] = [];
 let dates: Ahead[] = [];
+let tenders: { readAt: string; list: Tender[] } | undefined;
 export async function readStories() {
-  const more = await getJson<{ decisions: Decision[]; ahead: Ahead[] }>(`decisions.${version}.json`).catch(() => ({ decisions: [], ahead: [] }));
+  const more = await getJson<{ decisions: Decision[]; ahead: Ahead[]; tenders?: typeof tenders }>(`decisions.${version}.json`).catch(() => ({ decisions: [], ahead: [], tenders: undefined }));
   const today = new Date().toISOString().slice(0, 10);
   decisions = current(more.decisions, today);
   dates = ahead(more.ahead, today);
+  tenders = more.tenders && { ...more.tenders, list: more.tenders.list.filter((t) => !t.closes || t.closes >= today) };
   stories = await getJson<Story[]>(`stories.${version}.json`);
   byRef = new Map(stories.flatMap((s) => s.refs.map((r) => [`${r.l}/${r.i}`, s] as const)));
 }
@@ -83,7 +86,7 @@ export function drawToday(doors: Doors) {
     ] : [h("p", { class: "empty" }, "Nothing important today. That is a good answer too.")]),
     ...(decisions.length ? [h("h2", { class: "next only-phone" }, "Latest decision"),
       h("p", { class: "only-phone" }, h("button", { class: "row-link", onclick: () => showDecision(decisions[0].id) }, decisions[0].title), ` ${STAGES[decisions[0].stage].name}.`),
-      h("p", { class: "only-phone" }, h("button", { class: "plain wide", onclick: doors.decisions }, "All decisions and dates ahead"))] : []),
+      h("p", { class: "only-phone" }, h("button", { class: "plain wide", onclick: doors.decisions }, "All decisions, tenders and dates"))] : []),
   );
   document.getElementById("decisions")!.replaceChildren(...decisionList(known, doors));
   keepSeen();
@@ -135,11 +138,41 @@ function decisionList(known: Set<string> | undefined, doors: Doors): Node[] {
     h("h2", {}, "Decisions"),
     h("p", { class: "meta" }, "What governments, the EU and NATO decide on defence, and how far each has come. Picked by hand, not a complete list."),
     box,
+    ...tenderList(),
     ...(dates.length ? [h("h2", { class: "next" }, "Dates ahead"), list,
       h("div", { class: "acts" },
         dates.length > 4 && h("button", { class: "plain", onclick: (e: Event) => { drawDates(true); (e.currentTarget as HTMLElement).remove(); } }, `Show all ${dates.length} dates`),
         h("a", { class: "plain", href: new URL("data/dates.ics", location.href).href.replace(/^https?:/, "webcal:") }, "Subscribe in your calendar")),
       h("p", { class: "prov" }, "The calendar adds new dates by itself. Check with the organiser before you travel.")] : []),
+  ];
+}
+const country = (iso3: string) => ISO3[iso3] ?? iso3;
+/** TED names countries by three letters. */
+const ISO3: Record<string, string> = {
+  AUT: "Austria", BEL: "Belgium", BGR: "Bulgaria", CHE: "Switzerland", CYP: "Cyprus", CZE: "Czechia", DEU: "Germany", DNK: "Denmark", ESP: "Spain", EST: "Estonia",
+  FIN: "Finland", FRA: "France", GRC: "Greece", HRV: "Croatia", HUN: "Hungary", IRL: "Ireland", ISL: "Iceland", ITA: "Italy", LTU: "Lithuania", LUX: "Luxembourg",
+  LVA: "Latvia", MLT: "Malta", NLD: "Netherlands", NOR: "Norway", POL: "Poland", PRT: "Portugal", ROU: "Romania", SVK: "Slovakia", SVN: "Slovenia", SWE: "Sweden",
+};
+function deadline(t: Tender) {
+  if (!t.closes) return "Question to the market, no bids yet";
+  const left = Math.round((Date.parse(t.closes) - Date.parse(new Date().toISOString().slice(0, 10))) / 86_400_000);
+  return `${t.early ? "Answers" : t.first ? "Requests to take part" : "Bids"} due ${dayOf(t.closes, true)} (${left < 1 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`})`;
+}
+function tenderList(): Node[] {
+  if (!tenders?.list.length) return [];
+  const all = tenders.list;
+  const list = h("ol", { class: "tenders" });
+  const more = h("button", { class: "plain wide", onclick: () => { fill(all); more.remove(); } }, `Show all ${all.length} tenders`);
+  const fill = (some: Tender[]) => list.replaceChildren(...some.map((t) => h("li", {},
+    h("h3", {}, link(`https://ted.europa.eu/en/notice/-/detail/${t.id}`, t.title)),
+    h("p", { class: "meta" }, `${country(t.country)}, ${SUBJECTS[t.subject].toLowerCase()}`),
+    h("p", {}, h("b", {}, deadline(t)), t.value && `. Estimated at ${t.value}`),
+    h("p", { class: "meta" }, t.own ? `${t.buyer}: ${t.own}` : t.buyer))));
+  fill(all.slice(0, 5));
+  return [
+    h("h2", { class: "next" }, "Open tenders"),
+    h("p", { class: "meta" }, `Public tenders in Europe for counter-drone, radar, electronic warfare and command systems, soonest deadline first. Picked by fixed rules from TED, the EU's tender site, ${ago(Date.parse(tenders.readAt))}. Smaller and classified purchases are usually not published there.`),
+    list, ...(all.length > 5 ? [more] : []),
   ];
 }
 const ago = (ms: number) => {

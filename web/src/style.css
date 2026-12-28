@@ -61,6 +61,7 @@ h1 svg{width:32px;height:32px;flex:none}
 .stage{font-size:14px;color:var(--soft);border-inline-start:3px solid var(--line);padding-inline-start:10px}.stage b{color:var(--ink);font-weight:600}
 .wide{width:100%;min-height:44px;margin-top:8px}
 .ahead li{display:grid;grid-template-columns:104px 1fr;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}.ahead li:last-child{border:0}.ahead time,.ahead p{color:var(--soft);font-size:14px}.ahead p{margin-top:3px}
+.tenders li{padding:14px 0;border-bottom:1px solid var(--line)}.tenders li:last-child{border:0}.tenders h3{font:600 17px/1.25 var(--head)}.tenders p{margin-top:4px;overflow-wrap:anywhere}
 #stats-body .stories{max-width:70ch}#stats-body .stories h3{margin:0}
 .rel .row-link{display:inline;text-align:start}#decisions a.plain{display:inline-flex;align-items:center;text-decoration:none}
 #decisions .stories li:focus{outline:none}#decisions .stories li{scroll-margin-top:64px}

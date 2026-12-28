@@ -14,6 +14,10 @@
   Cogea Srl and CETMAR, CC BY 4.0; aircraft over the Nordics (off today, see `shared/focus.ts`) from [adsb.lol](https://www.adsb.lol), ODbL 1.0.
 - **Major cyber attacks** come from [Track the Hacks](https://trackthehacks.com/), which states no licence. Its severity
   ratings are its editors' judgement.
+- **Airspace incursions** (`collector/history/airspace-violations.csv`) are compiled and shortened from Wikipedia's
+  [Violations of non-combatant airspace during the Russo-Ukrainian war](https://en.wikipedia.org/wiki/Violations_of_non-combatant_airspace_during_the_Russo-Ukrainian_war_(2022%E2%80%93present))
+  and that file is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), like its source.
+- **Drone sightings** come from [DroneLedger](https://droneincidents.com/), CC BY 4.0.
 - **Satellite imagery:** [NASA Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) through NASA GIBS
   (public domain); [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus
   Sentinel data 2016 & 2017, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Later years of that mosaic are

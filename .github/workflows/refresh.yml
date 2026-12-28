@@ -44,6 +44,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: npm run data
+        env:
+          # The published copy of the site's own event log, in case the cache above is gone.
+          LOG_URL: https://cpht77.github.io/ODINs-Eye/data/log.json
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

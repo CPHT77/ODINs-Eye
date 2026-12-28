@@ -20,6 +20,7 @@ import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
 import { impact, impactThen, RULES } from "../shared/impact.ts";
 import { makeStory, type Report } from "../shared/brief.ts";
+import { AHEAD, DECISIONS } from "../shared/decisions.ts";
 import { stories, type Told } from "../shared/stories.ts";
 import { tidy } from "../shared/words.ts";
 import { countryFinder, townFinder } from "./countries.ts";
@@ -185,7 +186,8 @@ const all = [...perStory.values()].map((rs) => {
   if (!story.sources.length && from) story.sources.push({ n: from.name, u: `https://github.com/${from.repo}` });
   return story;
 }).sort((a, b) => b.t - a.t);
-const v = hash([recent, all, events]);
+const v = hash([recent, all, events, DECISIONS, AHEAD]);
+write(`decisions.${v}.json`, { decisions: DECISIONS, ahead: AHEAD });
 write(`events.${v}.json`, events);
 write(`recent.${v}.json`, recent);
 write(`stories.${v}.json`, all);

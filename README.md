@@ -10,6 +10,10 @@ in Poland, Germany and Ukraine first. Each says what happened, why it matters, h
 reader's last visit (kept on the device only). `shared/brief.ts` picks and ranks. `shared/notes.ts` holds the texts that
 were written after reading the reports. Every other story gets an automatic text and says so.
 
+Below the stories, **Decisions** shows what governments, the EU and NATO do about it: `shared/decisions.ts`, picked and
+written by hand from public reports. Each says how far it has come, from a proposal to something in use, and never further
+than its sources do. `AHEAD` in the same file lists public dates to come.
+
 ## What is on the map
 
 `shared/focus.ts` lists the layers the site shows and the least impact an item needs. The collector can read almost 600

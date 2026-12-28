@@ -108,6 +108,18 @@ export const PRESETS: Preset[] = [
     ],
   },
   {
+    id: "arctic",
+    name: "Arctic",
+    box: [-55, 58, 45, 80],
+    area: [-75, 60, 70, 85],
+    countries: ["GL", "IS", "FO", "SJ", "NO", "SE", "FI", "RU"],
+    region: "in the Arctic",
+    layers: [
+      "navigation-warnings", "navarea-military-warnings", "gps-jamming", "drone-incidents", "conflict-events", "airspace-warnings", "airspace-notices",
+      "ship-positions", "shadow-fleet", "subsea-pipelines", "subsea-cables", "submarine-cable-faults", "rocket-debris-zones", "military-flights",
+    ],
+  },
+  {
     id: "drones",
     name: "Drones and airspace",
     box: [-10, 36, 45, 68],

@@ -1,3 +1,4 @@
+import { AHEAD, ahead, current, DECISIONS, decisionText } from "../shared/decisions.ts";
 import { answer, lead, withAttacks } from "../shared/country.ts";
 import { pickBrief } from "../shared/brief.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -279,5 +280,29 @@ describe("country pages", () => {
     const n = { from: "2024-01-01", to: today, PL: { cases: 4, hits: 3, chance: 0.2, hours: 3 }, RO: { cases: 41, hits: 17, chance: 0.16, hours: 7 } };
     expect(withAttacks(n, "PL", "Poland").says).toMatch(/too few/);
     expect(withAttacks(n, "RO", "Romania").says).toMatch(/17 of 41.*about 7\.$/);
+  });
+});
+
+describe("decisions", () => {
+  it("has a source, a date and a reason for each, and each only once", () => {
+    expect(new Set(DECISIONS.map((x) => x.id)).size).toBe(DECISIONS.length);
+    for (const x of DECISIONS) {
+      expect(x.d, x.id).toMatch(/^\d{4}-\d\d-\d\d$/);
+      expect(x.sources.length, x.id).toBeGreaterThan(0);
+      for (const s of x.sources) expect(s.u, x.id).toMatch(/^https:\/\//);
+      expect(x.why.length, x.id).toBeGreaterThan(40);
+      expect(x.themes.length, x.id).toBeGreaterThan(0);
+    }
+    for (const x of AHEAD) expect(x.u, x.title).toMatch(/^https:\/\//);
+  });
+  it("drops old decisions and dates that have passed", () => {
+    const x = DECISIONS[0];
+    expect(current([x], x.d)).toHaveLength(1);
+    expect(current([x], "2028-01-01")).toHaveLength(0);
+    expect(ahead([{ d: "2027-01-20", to: "2027-01-21", title: "", note: "", u: "" }], "2027-01-21")).toHaveLength(1);
+    expect(ahead([{ d: "2027-01-20", title: "", note: "", u: "" }], "2027-01-21")).toHaveLength(0);
+  });
+  it("says in a copied text how far the decision has come", () => {
+    expect(decisionText(DECISIONS.find((x) => x.stage === "agreed")!)).toMatch(/Stage: agreed in principle\. .*No order/);
   });
 });

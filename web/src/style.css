@@ -56,6 +56,12 @@ h1 svg{width:32px;height:32px;flex:none}
 .lay small{display:block;color:var(--soft);font-size:13px;line-height:1.35}
 
 #update{display:block;width:100%;min-height:44px;padding:8px 14px;margin-top:8px;border-radius:8px;background:#f2cf4d;color:#1d2324;font-weight:600}#update[hidden]{display:none}
+/* Decisions */
+#today .next{margin:26px 0 6px;padding-top:20px;border-top:1px solid var(--line)}.decisions .chips{margin:12px 0 0}
+.stage{font-size:14px;color:var(--soft);border-inline-start:3px solid var(--line);padding-inline-start:10px}.stage b{color:var(--ink);font-weight:600}
+.wide{width:100%;min-height:44px;margin-top:8px}
+.ahead li{display:grid;grid-template-columns:104px 1fr;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}.ahead li:last-child{border:0}.ahead time,.ahead p{color:var(--soft);font-size:14px}.ahead p{margin-top:3px}
+#stats-body .stories{max-width:70ch}#stats-body .stories h3{margin:0}
 /* A country's page */
 .modes{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:14px}.modes button{padding:0 16px;min-height:42px}.modes [aria-pressed=true]{background:var(--ink);color:var(--sea);font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:16px}.chips button{flex:none;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:8px}.chips [aria-pressed=true]{background:var(--raise);border-color:var(--ink);font-weight:600}

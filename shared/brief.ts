@@ -140,12 +140,13 @@ export function makeStory(reports: Report[]): Story {
 
 // ---------- in the browser ----------
 /** The regions that come first, in order: a story there needs less to make the brief. */
-const NEAR: { name: string; plus: number; c: string[]; box?: [number, number, number, number] }[] = [
+const NEAR: { name: string; plus: number; c: string[]; box?: [number, number, number, number]; /** Few reports reach the site from there, so silence says nothing. */ thin?: true }[] = [
   { name: "Denmark", plus: 32, c: ["DK"], box: [7, 54.4, 13, 58] },
   { name: "the Baltic region", plus: 26, c: ["SE", "NO", "FI", "EE", "LV", "LT"], box: [9, 53.6, 30.5, 66] },
   { name: "Poland", plus: 26, c: ["PL"] },
   { name: "Germany", plus: 22, c: ["DE"] },
   { name: "Ukraine", plus: 12, c: ["UA"] },
+  { name: "the Arctic", plus: 20, c: ["GL", "IS", "FO", "SJ"], box: [-75, 62, 60, 85], thin: true },
 ];
 export function regionOf(s: Pick<Story, "c" | "at">) {
   // Only things at sea go by position: on land the country decides.
@@ -171,7 +172,7 @@ const list = (x: string[], and = "and") => (x.length < 2 ? (x[0] ?? "") : `${x.s
 export function sumUp(all: Story[], now = Date.now() / 60_000): string {
   const week = all.filter((s) => s.t <= now && now - s.t <= BRIEF_DAYS * DAY);
   const own = week.filter((s) => regionOf(s) && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now));
-  const quiet = NEAR.filter((r) => !week.some((s) => regionOf(s) === r)).map((r) => r.name);
+  const quiet = NEAR.filter((r) => !r.thin && !week.some((s) => regionOf(s) === r)).map((r) => r.name);
   const none = quiet.length ? ` ${own.length ? "Nothing" : "This week, nothing"} high-impact was reported in ${list(quiet, "or")}.` : "";
   if (!own.length) return none ? none.trim() : "Nothing important happened in these regions this week.";
   return `The past week brought ${list(own.slice(0, 3).map((s) => s.short))}.${none}`;

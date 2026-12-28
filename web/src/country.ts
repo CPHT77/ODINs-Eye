@@ -1,7 +1,8 @@
 /** One country's page on the Statistics screen: the answer first, then the numbers behind it. */
 import nights from "../../collector/history/attack-nights.json";
 import type { Story } from "../../shared/brief.ts";
-import { answer, changes, daysAgo, lead, type Jamming, OFFICIAL, squares, withAttacks } from "../../shared/country.ts";
+import { answer, changes, daysAgo, lead, type Jamming, OFFICIAL, type Targets, squares, withAttacks } from "../../shared/country.ts";
+import { POWER } from "../../shared/decisions.ts";
 import { count, type Event, type EventSet, PERIODS, ranking } from "../../shared/history.ts";
 import { isIn, type Place, PLACES } from "../../shared/places.ts";
 import { h, link } from "./dom.ts";
@@ -10,6 +11,7 @@ const names = new Intl.DisplayNames("en", { type: "region" });
 export const nameOf = (c: string) => names.of(c) ?? c;
 export interface Extras {
   jamming?: Jamming;
+  targets?: Targets;
   stories: Story[];
   open(s: Story): void;
   /** Decisions about this place, ready to show. */
@@ -46,6 +48,8 @@ export function countryPage(p: Place, sets: EventSet[], today: string, x: Extras
   const neighbour = p.id === "PL" ? "PL" : p.id === "eu" ? "RO" : undefined;
   const war = p.id === "UA";
   const decided = x.decisions(p);
+  const power = POWER[only];
+  const named = p.c.flatMap((c) => (x.targets?.[c] ? [{ c, ...x.targets[c] }] : [])).sort((a, b) => b.last.localeCompare(a.last)).slice(0, 5);
   const ships = set("ships");
   const atSea = ships.events.filter((e) => !e.open && e.c.some((c) => p.seas?.names.includes(c)));
   const part = (s: EventSet, events: Event[]) => ranking(events, today, 365).filter(([c]) => p.c.includes(c)).slice(0, 6).map(([c, n]) => `${nameOf(c)} ${n}`).join(", ");
@@ -62,6 +66,10 @@ export function countryPage(p: Place, sets: EventSet[], today: string, x: Extras
 
     decided.length > 0 && h("h3", {}, "Decisions"),
     decided.length > 0 && h("ol", { class: "stories" }, ...decided),
+    power && h("h3", {}, "Who decides on defence purchases"),
+    power && h("ol", { class: "steps" }, ...power.steps.map((t) => h("li", {}, t))),
+    power && h("p", {}, power.note),
+    power && h("p", { class: "prov" }, "In short, and rules change. Sources: ", ...power.sources.flatMap((s, k) => [k ? ", " : "", link(s.u, s.n)])),
 
     !war && h("h3", {}, "Drones and airspace"),
     !war && h("table", { class: "st-table st-two" },
@@ -81,6 +89,10 @@ export function countryPage(p: Place, sets: EventSet[], today: string, x: Extras
 
     split.length > 0 && h("h3", {}, "By country, past 12 months"),
     split.length > 0 && h("ul", { class: "st-facts" }, ...split.map(([t, list]) => h("li", {}, h("b", {}, `${t}: `), list))),
+
+    named.length > 0 && h("h3", {}, "Influence operations"),
+    named.length > 0 && h("p", { class: "prov" }, "Campaigns that public reports of the past year name as aimed here. Collected by machine, so a report may be missing or misread."),
+    named.length > 0 && h("ol", { class: "st-list" }, ...named.map((n) => h("li", {}, h("time", {}, day(n.last)), h("span", {}, only ? n.names : `${nameOf(n.c)}: ${n.names}`, n.u && h("small", {}, link(n.u, "Latest report")))))),
 
     neighbour && h("h3", {}, "Do they follow attacks on Ukraine?"),
     ...(neighbour ? [h("p", {}, withAttacks(nights, neighbour, nameOf(neighbour)).says), h("p", { class: "prov" }, withAttacks(nights, neighbour, nameOf(neighbour)).how, " Alerts: ", link("https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset", "Ukrainian air raid sirens dataset"), ".")] : []),

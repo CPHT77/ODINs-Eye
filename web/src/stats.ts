@@ -1,6 +1,6 @@
 /** The Statistics page: how often something happened, where, and whether that is changing. Sums are in shared/history.ts. */
 import { choose, count, type Event, type EventSet, FEW, type HistoryFile, months, PERIODS, ranking, shift, typicalGap } from "../../shared/history.ts";
-import { answer, type Jamming, OFFICIAL } from "../../shared/country.ts";
+import { answer, type Jamming, OFFICIAL, type Targets } from "../../shared/country.ts";
 import { placeById } from "../../shared/places.ts";
 import { countryPage, type Extras } from "./country.ts";
 import { getJson } from "./store.ts";
@@ -27,18 +27,21 @@ const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 let sets: EventSet[] | undefined;
 let jamming: Jamming | undefined;
+let targets: Targets | undefined;
 let loading: Promise<void> | undefined;
 const pick = { set: "airspace", place: "PL", kind: "drone", days: 365, /** The country whose page shows, or "" for all numbers. */ page: "DK" };
-let extras: Omit<Extras, "jamming" | "all">;
+let extras: Omit<Extras, "jamming" | "targets" | "all">;
 
 function load() {
   loading ??= (async () => {
-    const [file, log, jam] = await Promise.all([
+    const [file, log, jam, named] = await Promise.all([
       getJson<HistoryFile>("history.json", true),
       getJson<{ since: string; reports?: unknown[]; names: Record<string, string>; events: Event[] }>("log.json", true).catch(() => undefined),
       getJson<Jamming>("jamming.json", true).catch(() => undefined),
+      getJson<Targets>("targets.json", true).catch(() => undefined),
     ]);
     jamming = jam;
+    targets = named;
     sets = file.sets;
     if (log) sets.push({
       id: "log", name: "All high-impact events", unit: "events", kinds: log.names, place: "country", even: log.since,
@@ -105,7 +108,7 @@ function draw(body: HTMLElement) {
     el("button", { "data-k": "ma", "aria-pressed": String(!pick.page), onclick: again({ page: "" }) }, "All numbers"));
   if (pick.page) {
     const parts = countryPage(placeById(pick.page), sets!, today, {
-      ...extras, jamming,
+      ...extras, jamming, targets,
       all: (set, place) => { again({ page: "", set, place, kind: "" })(); $("stats").scrollTop = 0; },
     }, (c) => again({ page: c })());
     const strip = body.querySelector(".chips")?.scrollLeft ?? 0;

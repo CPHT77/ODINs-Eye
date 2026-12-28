@@ -1,4 +1,4 @@
-import { AHEAD, ahead, current, DECISIONS, decisionText } from "../shared/decisions.ts";
+import { AHEAD, ahead, calendar, current, DECISIONS, decisionText, POWER, related } from "../shared/decisions.ts";
 import { answer, lead, withAttacks } from "../shared/country.ts";
 import { isIn, placeById, PLACES } from "../shared/places.ts";
 import { pickBrief } from "../shared/brief.ts";
@@ -164,6 +164,8 @@ describe("regions", () => {
     const by = (id: string) => PRESETS.find((p) => p.id === id);
     expect([inRegion(by("ukraine"), [30.5, 50.4], "UA"), inRegion(by("ukraine"), [34.4, 31.4], "PS"), inRegion(by("ukraine"), [28.3, 48.2], "MD")]).toEqual([true, false, false]);
     expect([inRegion(by("baltic"), [18, 56]), inRegion(by("baltic"), [25.6, 63.4], "FI"), inRegion(by("world"), [34, 31], "PS")]).toEqual([true, true, true]);
+    expect(PRESETS).toHaveLength(8);
+    expect(inRegion(by("arctic"), [31, 50])).toBe(false);
   });
 });
 
@@ -197,12 +199,6 @@ describe("map files", () => {
     const back = decodeLayer(encodeLayer([f(12.5683, 55.6761), f(-70, -20)])).features;
     expect(back.map((b) => b.geometry.coordinates)).toEqual([[12.5683, 55.6761], [-70, -20]]);
     expect(back.map((b) => b.properties!.i)).toEqual([0, 1]);
-  });
-  it("feeds read an empty and a normal answer", () => {
-    const usgs = FEEDS.find((x) => x.id === "live-usgs")!;
-    expect(usgs.read({ features: [] })).toEqual([]);
-    const [q] = usgs.read({ features: [{ geometry: { coordinates: [1, 2, 3] }, properties: { place: "x", mag: 6.1, time: 60_000 } }, { geometry: { coordinates: [1, 2, 3] }, properties: { mag: 4 } }] });
-    expect(q).toMatchObject({ at: [1, 2], t: 1, d: { title: "x", label: "M6.1" } });
   });
 });
 
@@ -317,5 +313,20 @@ describe("decisions", () => {
   });
   it("says in a copied text how far the decision has come", () => {
     expect(decisionText(DECISIONS.find((x) => x.stage === "agreed")!)).toMatch(/Stage: agreed in principle\. .*No order/);
+  });
+  it("points from an event to decisions about the same country and subject only", () => {
+    const ids = (c: string, title: string) => related({ c, title, short: "" }, DECISIONS).map((x) => x.id);
+    expect(ids("PL", "Drone crashed near Lublin")).toContain("pl-border-drones");
+    expect(ids("PL", "Train strike")).toEqual([]);
+    expect(ids("FI", "Drone crashed")).toEqual([]);
+    expect(ids("DK", "Cyber attack on a power company")).not.toContain("dk-threat-2026");
+  });
+  it("makes a calendar that ends on the right day, with short lines", () => {
+    const text = calendar(AHEAD, "2026-12-28T19:00:00.000Z");
+    expect(text).toContain("DTSTART;VALUE=DATE:20270120\r\nDTEND;VALUE=DATE:20270122");
+    expect(text).toContain("DTSTAMP:20261228T190000Z");
+    for (const line of text.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    for (const x of AHEAD) expect(x.to ?? x.d >= x.d, x.title).toBeTruthy();
+    for (const x of Object.values(POWER)) expect(x.sources.length).toBeGreaterThan(0);
   });
 });

@@ -14,7 +14,7 @@ import { bringNear, addBase, addThemes, type Base, BASES, createMap, drawTheme, 
 import { createPlayer, type Event as Playable, NEAR, pickRound, type Stop } from "./play.ts";
 import { drawStats, drawTeaser } from "./stats.ts";
 import { active, byId, details, forget, generatedAt, getJson, type Layer, layers, load, loaded, setCatalogue, version } from "./store.ts";
-import { BACKDROP, BEARS_ON, inRegion, type Preset, PRESETS, THEMES } from "./themes.ts";
+import { BACKDROP, BEARS_ON, inRegion, NONE, ALL, type Preset, PRESETS, THEMES } from "./themes.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const num = (n: number) => n.toLocaleString("en-GB");
@@ -119,7 +119,7 @@ function go(tab: string) {
       choosePreset(own ? view : { ...view, box: p.box, area: p.box, countries: p.c, region: `in ${p.long}` });
     },
   });
-  if (tab === "today" || tab === "latest") $("dash").scrollTop = 0;
+  if (tab === "today" || tab === "decisions" || tab === "latest") $("dash").scrollTop = 0;
 }
 for (const box of ["tabs", "more"])
   $(box).addEventListener("click", (e) => {
@@ -200,6 +200,7 @@ function drawLayers() {
   $("presets").replaceChildren(
     ...PRESETS.map((p) => h("button", { "data-preset": p.id, onclick: () => choosePreset(p) }, p.name)),
   );
+  $("layer-sets").replaceChildren(...[ALL, NONE].map((p) => h("button", { class: "plain", onclick: () => { chosen = undefined; only(presetIds(p)); } }, p.id === "all" ? "Turn all on" : "Turn all off")));
   const open = new Set([...$("themes").querySelectorAll("details[open]")].map((d) => (d as HTMLElement).dataset.theme));
   $("themes").replaceChildren(
     ...themeIds.filter((t) => layers.some((l) => l.theme === t)).map((t) => {
@@ -302,10 +303,11 @@ function dashboard() {
   let shown = 0;
   for (const id of active) {
     const d = loaded.get(id);
-    if (!d) continue;
+    // What lies there every day is not counted: thousands of ships would hide the events.
+    if (!d || BACKDROP.has(id)) continue;
     const theme = byId.get(id)!.theme;
     let n = 0;
-    for (let i = 0; i < d.lon.length; i++) if ((!since || (d.time[i] ?? 0) >= since) && (!least || (d.level[i] ?? 0) >= least) && sees(d.lon[i], d.lat[i])) n++;
+    for (let i = 0; i < d.lon.length; i++) if ((!since || (d.time[i] ?? 0) >= since) && (!least || (d.level[i] ?? 0) >= least) && inRegion(chosen, [d.lon[i], d.lat[i]], d.details?.[i]?.c) && sees(d.lon[i], d.lat[i])) n++;
     shown += n;
     perTheme.set(theme, (perTheme.get(theme) ?? 0) + n);
   }
@@ -362,15 +364,6 @@ function drawLatest(sees = viewTest(map)) {
   );
 }
 $("latest-here").addEventListener("change", () => drawLatest());
-function drawLive() {
-  $("live").replaceChildren(
-    ...FEEDS.map((f) => {
-      const l = byId.get(f.id)!;
-      const state = l.live?.checked ? ago(l.live.checked) : l.live?.ok === false ? "not reachable" : "connecting";
-      return h("li", {}, h("span", { class: "dot", color: THEMES[f.theme].color }), f.name, h("small", {}, state));
-    }),
-  );
-}
 
 // ---------- one item ----------
 let hits: Hit[] = [];
@@ -481,7 +474,7 @@ function openStory(s: Story) {
   go("map");
   show([s.refs[0]], 0, true, impactThen);
 }
-const today = () => drawToday({ open: openStory, play: playBrief, copy: (text) => copy(text, "Brief copied") });
+const today = () => drawToday({ open: openStory, play: playBrief, copy: (text) => copy(text, "Brief copied"), decisions: () => go("decisions") });
 const anim = createAnim(map, () => still.matches);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function flyTo(center: [number, number], zoom: number) {
@@ -687,14 +680,14 @@ if (cat) {
       dashboard();
     }
     marks();
-    drawLive();
+   
   });
   drawLayers();
-  drawLive();
+ 
   setHours(WINDOWS.some(([n]) => n === first.h) ? first.h! : 0);
   setLeast(SHOWN.some(([n]) => n === first.p) ? first.p! : 3);
   const wanted = first.on ?? presetIds(PRESETS[0]);
-  chosen = PRESETS.find((p) => p.id !== "none" && presetIds(p).length === wanted.length && presetIds(p).every((id) => wanted.includes(id)));
+  chosen = PRESETS.find((p) => presetIds(p).length === wanted.length && presetIds(p).every((id) => wanted.includes(id)));
   addBase(map, base).then((p) => { places = p; }, () => toast("The base map could not be loaded"));
   await readRecent();
   today();
@@ -748,7 +741,7 @@ $("update").addEventListener("click", () => location.reload());
 setInterval(newVersion, 10 * 60_000);
 document.addEventListener("visibilitychange", newVersion);
 setInterval(refresh, 10 * 60_000);
-setInterval(() => { drawLive(); drawStale(); if (hours) setHours(hours); }, 60_000);
+setInterval(() => { drawStale(); if (hours) setHours(hours); }, 60_000);
 document.addEventListener("visibilitychange", refresh);
 
 if (!framed && import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

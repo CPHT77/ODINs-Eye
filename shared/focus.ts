@@ -30,6 +30,7 @@ export const FOCUS: Record<string, Focus> = {
 
   // Airspace
   "gps-jamming": { least: 2 },
+  "radar-interference": { theme: "flights" },
   "airspace-warnings": {},
   "airspace-notices": { least: 2 },
   "russia-airport-closures": {},
@@ -49,21 +50,16 @@ export const FOCUS: Record<string, Focus> = {
   "major-cyber-attacks": {},
   "internet-disruptions": { least: 2 },
   "submarine-cable-faults": {},
+  "influence-operations": { theme: "internet" },
 
   // Critical infrastructure
-  "power-outages": { least: 2 },
+  // Only where a power cut can be part of an attack, or is close by.
+  "power-outages": { least: 2, only: ["germany-power-outages", "poznan-power-outages", "pse-power-outages", "romania-power-cuts", "ukraine-blackout-schedules", "britain-power-cuts"] },
   "nuclear-power-plants": {},
   radiation: { theme: "energy" },
   "subsea-cables": {},
   "subsea-pipelines": {},
   "offshore-wind-farms": {},
-
-  // Disasters, only the severe ones
-  earthquakes: { least: 2, only: ["usgs-earthquakes"] },
-  "gdacs-disaster-alerts": { least: 2 },
-  "copernicus-emergency-mapping": { least: 2 },
-  "tropical-cyclones": { least: 2 },
-  "volcano-alert-levels": { least: 2 },
 };
 
 /** Whether the site needs this source. */

@@ -1,6 +1,6 @@
 /** The Today screen: the few stories that matter most, short enough to read in a minute. What to pick is in shared/brief.ts. */
 import { BRIEF_DAYS, news, pickBrief, sentences, type Story, sumUp, SURE } from "../../shared/brief.ts";
-import { type Ahead, ahead, current, type Decision, decisionText, STAGES, THEMES_OF } from "../../shared/decisions.ts";
+import { type Ahead, ahead, current, type Decision, decisionText, related, STAGES, THEMES_OF } from "../../shared/decisions.ts";
 import { h, link } from "./dom.ts";
 import { getJson, version } from "./store.ts";
 
@@ -50,7 +50,7 @@ export const sureLine = (s: Story) => h("p", { class: `sure ${s.sure}`, title: S
 const regions = new Intl.DisplayNames("en", { type: "region" });
 export const placeOf = (s: Story) => (s.c ? regions.of(s.c) : "At sea");
 
-export interface Doors { open(s: Story): void; play(list: Story[]): void; copy(text: string): void }
+export interface Doors { open(s: Story): void; play(list: Story[]): void; copy(text: string): void; decisions(): void }
 export function drawToday(doors: Doors) {
   const top = pickBrief(stories);
   const { before, since } = readSeen();
@@ -70,6 +70,7 @@ export function drawToday(doors: Doors) {
       s.what && h("p", {}, sentences(s.what, 1)),
       h("p", {}, h("b", {}, "Why it matters: "), sentences(s.why, 1), s.auto && h("small", {}, " Automatic text.")),
       sureLine(s),
+      ...related(s, decisions).slice(0, 1).map((x) => h("p", { class: "rel" }, h("b", {}, "Decision on the same subject: "), h("button", { class: "row-link", onclick: () => showDecision(x.id) }, x.title), ` (${STAGES[x.stage].name.toLowerCase()})`)),
       more);
   };
   box.replaceChildren(
@@ -80,16 +81,21 @@ export function drawToday(doors: Doors) {
       h("button", { class: "go", onclick: () => doors.play(top) }, "Play today's brief"),
       h("ol", { class: "stories" }, ...top.map(item)),
     ] : [h("p", { class: "empty" }, "Nothing important today. That is a good answer too.")]),
-    ...decisionList(known, doors),
+    ...(decisions.length ? [h("h2", { class: "next only-phone" }, "Latest decision"),
+      h("p", { class: "only-phone" }, h("button", { class: "row-link", onclick: () => showDecision(decisions[0].id) }, decisions[0].title), ` ${STAGES[decisions[0].stage].name}.`),
+      h("p", { class: "only-phone" }, h("button", { class: "plain wide", onclick: doors.decisions }, "All decisions and dates ahead"))] : []),
   );
+  document.getElementById("decisions")!.replaceChildren(...decisionList(known, doors));
   keepSeen();
 }
 let theme = "";
+let showDecision: (id: string) => void = () => {};
 const dayOf = (d: string, year = false) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year && { year: "numeric" }), timeZone: "UTC" });
+const when = (x: Ahead) => !x.to ? dayOf(x.d, true) : x.d.slice(0, 7) === x.to.slice(0, 7) ? `${Number(x.d.slice(8))} to ${dayOf(x.to, true)}` : `${dayOf(x.d)} to ${dayOf(x.to, true)}`;
 /** One decision: the title and why it matters, the rest on request. */
-export const decisionItem = (x: Decision, doors: Pick<Doors, "copy">, fresh = false) => h("li", {},
+export const decisionItem = (x: Decision, doors: Pick<Doors, "copy">, fresh = false) => h("li", { "data-d": x.id },
   h("h3", {}, x.title),
-  h("p", { class: "meta" }, fresh && h("em", {}, "New"), `${x.who}, ${dayOf(x.d)}`),
+  h("p", { class: "meta" }, fresh && h("em", {}, "New"), `${x.who}, ${dayOf(x.d, !!x.keep)}`),
   h("p", {}, sentences(x.why, 1)),
   h("p", { class: "stage", title: STAGES[x.stage].means }, h("b", {}, STAGES[x.stage].name), `. ${STAGES[x.stage].means}`),
   h("details", {}, h("summary", {}, "More"),
@@ -103,21 +109,37 @@ function decisionList(known: Set<string> | undefined, doors: Doors): Node[] {
   const draw = (all: boolean) => {
     const list = decisions.filter((x) => !theme || x.themes.includes(theme as keyof typeof THEMES_OF));
     const chips = Object.entries(THEMES_OF).filter(([k]) => decisions.some((x) => x.themes.includes(k as keyof typeof THEMES_OF)));
-    const pick = (t: string) => () => { theme = t; draw(true); };
+    const pick = (t: string) => () => { theme = t; draw(false); };
     box.replaceChildren(
-      ...(all ? [h("div", { class: "chips", role: "group", "aria-label": "Theme" }, h("button", { "aria-pressed": String(!theme), onclick: pick("") }, "All"), ...chips.map(([k, name]) => h("button", { "aria-pressed": String(k === theme), onclick: pick(k) }, name)))] : []),
-      h("ol", { class: "stories" }, ...(all ? list : decisions.slice(0, 3)).map((x) => decisionItem(x, doors, !!known && !known.has(`d:${x.id}`)))),
-      ...(!all && decisions.length > 3 ? [h("button", { class: "plain wide", onclick: () => draw(true) }, `Show all ${decisions.length}, by theme`)] : []),
+      h("div", { class: "chips", role: "group", "aria-label": "Theme" }, h("button", { "aria-pressed": String(!theme), onclick: pick("") }, "All"), ...chips.map(([k, name]) => h("button", { "aria-pressed": String(k === theme), onclick: pick(k) }, name))),
+      h("ol", { class: "stories" }, ...(all ? list : list.slice(0, 5)).map((x) => decisionItem(x, doors, !!known && !known.has(`d:${x.id}`)))),
+      ...(!all && list.length > 5 ? [h("button", { class: "plain wide", onclick: () => draw(true) }, `Show all ${list.length}`)] : []),
     );
   };
-  draw(!!theme);
+  draw(false);
+  showDecision = (id) => {
+    doors.decisions();
+    theme = "";
+    draw(true);
+    const li = box.querySelector<HTMLElement>(`[data-d="${id}"]`)!;
+    li.querySelector("details")!.open = true;
+    li.tabIndex = -1;
+    li.focus({ preventScroll: true });
+    li.scrollIntoView({ block: "start" });
+  };
+  const list = h("ol", { class: "ahead" });
+  const drawDates = (all: boolean) => list.replaceChildren(...dates.slice(0, all ? undefined : 4).map((x) => h("li", {},
+    h("time", {}, when(x)), h("div", {}, link(x.u, x.title), h("p", {}, x.note)))));
+  drawDates(false);
   return [
-    h("h2", { class: "next" }, "Decisions"),
-    h("p", { class: "meta" }, "What governments, the EU and NATO do about it, and how far each has come. Picked by hand, not a complete list."),
+    h("h2", {}, "Decisions"),
+    h("p", { class: "meta" }, "What governments, the EU and NATO decide on defence, and how far each has come. Picked by hand, not a complete list."),
     box,
-    ...(dates.length ? [h("h2", { class: "next" }, "Dates ahead"), h("ol", { class: "ahead" }, ...dates.slice(0, 5).map((x) => h("li", {},
-      h("time", {}, `${x.to ? `${Number(x.d.slice(8))} to ${dayOf(x.to, true)}` : dayOf(x.d, true)}`),
-      h("div", {}, link(x.u, x.title), h("p", {}, x.note)))))] : []),
+    ...(dates.length ? [h("h2", { class: "next" }, "Dates ahead"), list,
+      h("div", { class: "acts" },
+        dates.length > 4 && h("button", { class: "plain", onclick: (e: Event) => { drawDates(true); (e.currentTarget as HTMLElement).remove(); } }, `Show all ${dates.length} dates`),
+        h("a", { class: "plain", href: new URL("data/dates.ics", location.href).href.replace(/^https?:/, "webcal:") }, "Subscribe in your calendar")),
+      h("p", { class: "prov" }, "The calendar adds new dates by itself. Check with the organiser before you travel.")] : []),
   ];
 }
 const ago = (ms: number) => {

@@ -50,6 +50,13 @@ export const DECISIONS: Decision[] = [
     sources: [{ n: "Euronews", u: "https://www.euronews.com/2026/12/25/japan-approves-a-record-773-billion-defence-budget" }],
   },
   {
+    id: "pl-narew-radars", d: "2026-12-23", c: ["PL"], who: "Poland", themes: ["air"], stage: "contract",
+    title: "Poland orders 46 radars for its short-range air defence",
+    what: "The contract is worth about 8.3 billion zloty, around 2 billion euros. The Polish company PIT-RADWAR makes the radars, which guide missiles to their targets in the Narew programme. Deliveries are expected from 2030 to 2036.",
+    why: "Radars decide how many targets an air defence can handle at once, and this order stays with Polish industry. The first of them are still years away.",
+    sources: [{ n: "Defence Matters", u: "https://defencematters.eu/poland-hanna-radar-narew-air-defence-contract/" }],
+  },
+  {
     id: "us-ndaa-2027", d: "2026-12-20", c: ["US"], who: "United States", themes: ["industry"], stage: "proposal",
     title: "U.S. Congress ends the year without a defence policy law",
     what: "The House rejected the compromise text of the yearly defence act on 16 December. The Senate failed on 20 December to open debate on its own version. A stopgap law keeps most agencies funded until 19 March 2027.",
@@ -69,6 +76,13 @@ export const DECISIONS: Decision[] = [
     what: "The Armed Forces Act 2026 lets defence personnel use approved equipment to detect and defeat drones that threaten defence sites, property and activities anywhere in the country. Airspace closed to drones grows from 44 defence sites by another 155.",
     why: "Seeing a drone is of little use if nobody on the base may stop it. The law settles who may.",
     sources: [{ n: "Unmanned Airspace", u: "https://www.unmannedairspace.info/counter-uas-systems-and-policies/new-c-uas-policy-to-protect-military-sites-becomes-law-in-the-uk/" }],
+  },
+  {
+    id: "ee-defence-plan", d: "2026-12-15", c: ["EE"], who: "Estonia", themes: ["air", "aircraft"], stage: "proposal",
+    title: "Estonia wants to put off defence against ballistic missiles",
+    what: "The defence minister's new plan to 2035 sets aside about 27 billion euros. It postpones the choice between Patriot, SAMP/T and David's Sling, adds radars and a brigade for short- and medium-range air defence, and proposes six light fighters. The government has not approved it yet.",
+    why: "It shows what a small country on Russia's border puts first when money is short: more radars and defence at short and medium range before protection against ballistic missiles.",
+    sources: [{ n: "Grosswald", u: "https://www.grosswald.org/signal-no-211-estonia-postpones-ballistic-missile-defence-six-light-fighters-proposed/" }],
   },
   {
     id: "fr-interceptors", d: "2026-12-14", c: ["FR"], who: "France", themes: ["drones"], stage: "funded",
@@ -193,6 +207,7 @@ export const DECISIONS: Decision[] = [
 
 export const AHEAD: Ahead[] = [
   { d: "2026-12-31", title: "EU countries should have begun the move to encryption that quantum computers cannot break", note: "A recommendation from the Commission and the member states. Critical infrastructure should be done by the end of 2030.", u: "https://industrialcyber.co/regulation-standards-and-compliance/eu-begins-coordinated-effort-for-member-states-to-switch-critical-infrastructure-to-quantum-resistant-encryption-by-2030/" },
+  { d: "2026-12-31", to: "2027-01-02", title: "Planned holiday truce in Ukraine", note: "A second one is planned from 6 to 8 January. Each side accused the other of breaking the one at Christmas.", u: "https://abcnews.com/International/wireStory/russian-strikes-ukraine-kill-4-bring-new-blackouts-139205793" },
   { d: "2027-01-20", to: "2027-01-21", title: "NATO's chiefs of defence meet in Brussels", note: "On readiness, digital warfare and support for Ukraine. Press conference on the second day.", u: "https://www.nato.int/en/news-and-events/events/media-advisories/2026/12/18/military-committee-in-chiefs-of-defence-session" },
   { d: "2027-02-16", title: "Deadline for the EU's next round of joint purchases", note: "150 million euros for air defence, ships, vehicles, command systems and space.", u: "https://defence-industry-space.ec.europa.eu/commission-allocates-eur612-million-boost-europes-common-procurement-under-european-defence-industry-2026-12-21_en" },
   { d: "2027-03-01", to: "2027-03-03", title: "Enforce Tac, Nuremberg", note: "Trade fair for armed forces and police, closed to the public. Some reports still give 2 to 4 March.", u: "https://www.enforcetac.com/en/press/press-releases/2026/leading-fair-gains-strategic" },

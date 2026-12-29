@@ -35,11 +35,14 @@ function readSeen(): Seen {
   try { old = JSON.parse(localStorage.getItem(KEY) ?? "null") ?? undefined; } catch {}
   return (seen = !old ? { at: 0, now: [] } : Date.now() - old.at < VISIT ? old : { before: old.now, since: old.at, at: 0, now: old.now });
 }
-function keepSeen() {
+/** Only what was on screen counts as seen: the site opens on the map. */
+export function keepSeen(what: "stories" | "decisions") {
+  if (!stories.length) return;
   const s = readSeen();
   s.at = Date.now();
   // Only what the data still holds: older marks are of no use.
-  s.now = [...stories.flatMap((x) => x.keys), ...decisions.map((x) => `d:${x.id}`)];
+  const rest = s.now.filter((k) => k.startsWith("d:") === (what === "stories"));
+  s.now = [...rest, ...(what === "stories" ? stories.flatMap((x) => x.keys) : decisions.map((x) => `d:${x.id}`))];
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
 }
 
@@ -89,7 +92,6 @@ export function drawToday(doors: Doors) {
       h("p", { class: "only-phone" }, h("button", { class: "plain wide", onclick: doors.decisions }, "All decisions, tenders and dates"))] : []),
   );
   document.getElementById("decisions")!.replaceChildren(...decisionList(known, doors));
-  keepSeen();
 }
 let theme = "";
 let showDecision: (id: string) => void = () => {};

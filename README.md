@@ -5,7 +5,7 @@ attacks and the infrastructure at risk. It is a website that also installs as an
 
 ## Today
 
-The site opens on up to five stories from the past seven days, ranked by consequence and with events around the Baltic,
+The site opens on the map. The Today tab, next to the map on wide screens, has up to five stories from the past seven days, ranked by consequence and with events around the Baltic,
 in Poland, Germany and Ukraine first. Each says what happened, why it matters, how sure it is and what is new since the
 reader's last visit (kept on the device only). `shared/brief.ts` picks and ranks. `shared/notes.ts` holds the texts that
 were written after reading the reports. Every other story gets an automatic text and says so.

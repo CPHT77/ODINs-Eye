@@ -7,7 +7,7 @@ import { routeOf } from "../../shared/routes.ts";
 import { fields, kind } from "../../shared/words.ts";
 import { asText, type Story } from "../../shared/brief.ts";
 import { h, link } from "./dom.ts";
-import { decisionItem, decisions, drawToday, placeOf, readStories, stories, storyByKey, storyOf, sureLine } from "./today.ts";
+import { decisionItem, decisions, drawToday, keepSeen, placeOf, readStories, stories, storyByKey, storyOf, sureLine } from "./today.ts";
 import { createAnim, frameRoute, sceneOf } from "./anim.ts";
 import { FEEDS, startLive } from "./live.ts";
 import { bringNear, addBase, addThemes, type Base, BASES, createMap, drawTheme, type Hit, pick, setBase, setShown, viewTest } from "./map.ts";
@@ -73,7 +73,7 @@ function readState(): Partial<State> {
 }
 const asked = new URLSearchParams(location.hash.slice(1));
 const first = readState();
-// The address was for the start. A reload later opens on Today again.
+// The address was for the start. A reload later opens as usual.
 if (!framed && location.hash) history.replaceState(null, "", location.pathname + location.search);
 let base: Base = BASES.some((b) => b.id === first.m) ? first.m! : "satellite";
 const map = await createMap({ center: first.c ?? [28, 38], zoom: first.z ?? (phone.matches ? 1.35 : 2.3) });
@@ -111,6 +111,7 @@ function go(tab: string) {
     if (b.dataset.go === (UNDER[tab] ?? tab)) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
+  if (tab === "today" || tab === "decisions") seen(tab);
   if (tab === "sources") drawSources();
   if (tab === "feeds") drawFeeds();
   if (tab === "stats") drawStats({
@@ -501,7 +502,15 @@ function openStory(s: Story) {
   go("map");
   show([s.refs[0]], 0, true, impactThen);
 }
-const today = () => drawToday({ open: openStory, play: playBrief, copy: (text) => copy(text, "Brief copied"), decisions: () => go("decisions") });
+function today() {
+  drawToday({ open: openStory, play: playBrief, copy: (text) => copy(text, "Brief copied"), decisions: () => go("decisions") });
+  seen(document.body.dataset.tab);
+}
+/** On wide screens the stories are always there, next to the map. */
+function seen(tab?: string) {
+  if (tab === "today" || !phone.matches) keepSeen("stories");
+  if (tab === "decisions" || !phone.matches) keepSeen("decisions");
+}
 const anim = createAnim(map, () => still.matches);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function flyTo(center: [number, number], zoom: number) {
@@ -697,7 +706,7 @@ for (const what of ["dragstart", "wheel"] as const) map.on(what, () => player.pa
 type Cat = { generatedAt: string; v: string; layers: Layer[] };
 const readRecent = () =>
   Promise.all([getJson<typeof recent>(`recent.${version}.json`), readStories(), getJson<typeof events>(`events.${version}.json`)]).then(([r, , e]) => { recent = r; events = e; }, () => {});
-go("today");
+go("map");
 const cat = await getJson<Cat>("layers.json", true).catch(() => null);
 if (cat) {
   setCatalogue(cat.generatedAt, cat.v, cat.layers);

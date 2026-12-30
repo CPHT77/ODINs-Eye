@@ -174,7 +174,9 @@ export function sumUp(all: Story[], now = Date.now() / 60_000): string {
   const quiet = NEAR.filter((r) => !r.thin && !week.some((s) => regionOf(s) === r)).map((r) => r.name);
   const none = quiet.length ? ` ${own.length ? "Nothing" : "This week, nothing"} high-impact was reported in ${list(quiet, "or")}.` : "";
   if (!own.length) return none ? none.trim() : "Nothing important happened in these regions this week.";
-  return `The past week brought ${list(own.slice(0, 3).map((s) => s.short))}.${none}`;
+  // A whole headline does not fit into the sentence. It is only used when there is nothing else.
+  const brief = own.filter((s) => s.short.length <= 70);
+  return `The past week brought ${list((brief.length ? brief : own).slice(0, 3).map((s) => s.short))}.${none}`;
 }
 /** What is new in a story for somebody who has seen these reports before. */
 export function news(s: Story, seen: Set<string> | undefined): "new" | number {

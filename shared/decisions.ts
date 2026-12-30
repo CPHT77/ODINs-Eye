@@ -78,6 +78,13 @@ export const DECISIONS: Decision[] = [
     sources: [{ n: "Unmanned Airspace", u: "https://www.unmannedairspace.info/counter-uas-systems-and-policies/new-c-uas-policy-to-protect-military-sites-becomes-law-in-the-uk/" }],
   },
   {
+    id: "nato-patriot-interceptors", d: "2026-12-15", c: ["DE", "NL", "ES", "SE"], who: "Germany, the Netherlands, Spain and Sweden", themes: ["air", "industry"], stage: "contract",
+    title: "Four countries order Patriot interceptors through NATO",
+    what: "NATO's procurement agency has signed a contract worth 2.42 billion euros with COMLOG, a joint venture of Raytheon and MBDA. The missiles will be made at a new plant in Schrobenhausen, Bavaria. The reports give no delivery dates.",
+    why: "Interceptors are scarce, and a plant in Germany makes Europe less dependent on deliveries from the United States. It is the first order under a five-year agreement, so more can follow.",
+    sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2026/12/15/nato-patriot-interceptors/" }, { n: "European Pravda", u: "https://www.eurointegration.com.ua/eng/news/2026/12/15/7252159/" }],
+  },
+  {
     id: "ee-defence-plan", d: "2026-12-15", c: ["EE"], who: "Estonia", themes: ["air", "aircraft"], stage: "proposal",
     title: "Estonia wants to put off defence against ballistic missiles",
     what: "The defence minister's new plan to 2035 sets aside about 27 billion euros. It postpones the choice between Patriot, SAMP/T and David's Sling, adds radars and a brigade for short- and medium-range air defence, and proposes six light fighters. The government has not approved it yet.",
@@ -206,8 +213,8 @@ export const DECISIONS: Decision[] = [
 ];
 
 export const AHEAD: Ahead[] = [
+  { d: "2026-12-30", to: "2027-01-01", title: "New Year truce in Ukraine", note: "48 hours from 23:01 Kyiv time on 30 December. A third holiday truce is planned for the Orthodox Christmas, around 7 January.", u: "https://www.kyivpost.com/post/94190" },
   { d: "2026-12-31", title: "EU countries should have begun the move to encryption that quantum computers cannot break", note: "A recommendation from the Commission and the member states. Critical infrastructure should be done by the end of 2030.", u: "https://industrialcyber.co/regulation-standards-and-compliance/eu-begins-coordinated-effort-for-member-states-to-switch-critical-infrastructure-to-quantum-resistant-encryption-by-2030/" },
-  { d: "2026-12-31", to: "2027-01-02", title: "Planned holiday truce in Ukraine", note: "A second one is planned from 6 to 8 January. Each side accused the other of breaking the one at Christmas.", u: "https://abcnews.com/International/wireStory/russian-strikes-ukraine-kill-4-bring-new-blackouts-139205793" },
   { d: "2027-01-20", to: "2027-01-21", title: "NATO's chiefs of defence meet in Brussels", note: "On readiness, digital warfare and support for Ukraine. Press conference on the second day.", u: "https://www.nato.int/en/news-and-events/events/media-advisories/2026/12/18/military-committee-in-chiefs-of-defence-session" },
   { d: "2027-02-16", title: "Deadline for the EU's next round of joint purchases", note: "150 million euros for air defence, ships, vehicles, command systems and space.", u: "https://defence-industry-space.ec.europa.eu/commission-allocates-eur612-million-boost-europes-common-procurement-under-european-defence-industry-2026-12-21_en" },
   { d: "2027-03-01", to: "2027-03-03", title: "Enforce Tac, Nuremberg", note: "Trade fair for armed forces and police, closed to the public. Some reports still give 2 to 4 March.", u: "https://www.enforcetac.com/en/press/press-releases/2026/leading-fair-gains-strategic" },

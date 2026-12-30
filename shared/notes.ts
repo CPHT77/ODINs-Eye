@@ -26,6 +26,15 @@ export interface Note {
 }
 export const NOTES: Note[] = [
   {
+    layer: "conflict-events", from: "2026-12-29", to: "2026-12-29", match: /Sumy Oblast's energy infrastructure/i,
+    title: "Russian strikes kill eight and hit power in nine Ukrainian regions", short: "strikes on the power supply in nine Ukrainian regions",
+    what: "Ukrainian authorities count at least eight dead and 25 injured in the day up to 29 December. A strike on an energy site in the Sumy region killed and injured workers there. The energy ministry reports power cuts in nine regions. Russia launched 169 drones overnight, and Ukraine says it stopped 130 of them.",
+    why: "Of the 169 drones, 129 were jet-powered, which leaves less time to stop them than the slower types with propellers. When energy workers are hit, repairs take longer too.",
+    watch: "how fast power returns during the New Year truce, and whether the share of jet-powered drones stays this high.",
+    sure: "authority", by: "Ukrainian authorities",
+    sources: [{ n: "Kyiv Independent", u: "https://kyivindependent.com/russian-attacks-kill-at-least-8-injure-25-across-ukraine-over-past-day-as-strikes-hit-sumy-oblasts-energy-infrastructure/" }, { n: "Kyiv Post", u: "https://www.kyivpost.com/post/94190" }],
+  },
+  {
     layer: "conflict-events", from: "2026-12-27", to: "2026-12-29", match: /Yemen.*commander.*Taiz|Hamdi Shukri/i,
     title: "Yemeni general killed while leading the fight for Taiz", short: "the killing of a senior Yemeni general",
     what: "Yemen's government says that Major General Hamdi Shukri was killed while leading the battle to break the siege of Taiz. He commanded the Fourth Military Region. The Houthis say they killed him on 27 December in a precise operation, after tracking him with help from private sources.",
@@ -53,22 +62,22 @@ export const NOTES: Note[] = [
     sources: [{ n: "Euronews", u: "https://www.euronews.com/2026/12/27/prosecutors-release-new-details-after-suspected-russian-drone-crashes-in-poland" }, { n: "European Pravda, on Yahoo", u: "https://www.yahoo.com/news/world/articles/poland-reveals-initial-findings-investigation-093000569.html" }, { n: "GSC Europe", u: "https://www.gscentre.eu/post/flashpoint-hrubieszow-russian-drone-2026-12-26" }],
   },
   {
-    layer: "conflict-events", from: "2026-12-25", to: "2026-12-29", match: /Kyiv.*(missile|truce|ceasefire|energy)|missiles at Kyiv/i,
-    title: "Russia keeps striking Kyiv's power supply between two truces", short: "missile strikes on Kyiv's power supply",
-    what: "Russia fired ballistic missiles and 73 drones overnight to 26 December, about an hour after a 48-hour truce ended. One person was killed in Kyiv. Russia says it hit a combined heat and power plant. New strikes reported on 28 December killed four people in Zaporizhzhia and Zhytomyr and cut power in Kyiv again. The capital has power for only part of the day.",
-    why: "The target was heat and power in midwinter, so the effect reaches hospitals, water supply and every home in the area. The first attack came as soon as the Christmas truce ran out, which suggests that it was planned during it. Two more truces are planned, from 31 December to 2 January and from 6 to 8 January, and few will trust them to change much.",
-    watch: "whether the truce on 31 December holds, how many hours a day Kyiv is without power, and requests for more air defence missiles.",
-    sure: "authority", by: "Ukraine's emergency services and grid operator. Russia confirms the strike",
-    sources: [{ n: "AP, on ABC News", u: "https://abcnews.com/International/wireStory/russian-strikes-ukraine-kill-4-bring-new-blackouts-139205793" }, { n: "Al Jazeera", u: "https://www.aljazeera.com/news/2026/12/26/russian-missile-attack-hits-kyiv-after-christmas-truce-ends-says-mayor" }],
+    layer: "conflict-events", from: "2026-12-25", to: "2026-12-30", match: /Kyiv.*(missile|truce|ceasefire|energy)|missiles at Kyiv/i,
+    title: "Russian missiles hit Kyiv again, hours before the New Year truce", short: "missile strikes on Kyiv up to the New Year truce",
+    what: "Ballistic missiles struck Kyiv shortly after midnight on 30 December. The city's military administration reports three injured, and the regional governor one dead in Brovary outside the city. Kryvyi Rih lost power after strikes on its energy system, and Odesa had widespread cuts. A 48-hour truce, brokered by the United States, is due to start at 23:01 Kyiv time the same day.",
+    why: "Russia has struck Kyiv and the power supply again and again between the two truces, in midwinter. Some homes in the capital are without power for up to 21 hours a day, which also reaches heating, water and hospitals. A pause of 48 hours gives little time for repairs.",
+    watch: "whether the truce holds until 1 January, whether new strikes follow as soon as it ends, as they did after Christmas, and how many hours a day Kyiv is without power.",
+    sure: "authority", by: "Ukrainian authorities",
+    sources: [{ n: "The Thursday Times", u: "https://thursdaytimes.com/2026/12/30/news/international/russian-missiles-hit-kyiv-ahead-of-new-year-truce-mayor-says/" }, { n: "Kyiv Independent", u: "https://kyivindependent.com/russia-attacks-kyiv-with-ballistic-missiles-strikes-building/" }, { n: "Kyiv Post", u: "https://www.kyivpost.com/post/94190" }],
   },
   {
-    layer: "conflict-events", from: "2026-12-26", to: "2026-12-28", match: /tankers?.*(mine|Hormuz)|Hormuz.*(tanker|mine)/i,
-    title: "Iran says tankers hit mines in the Strait of Hormuz", short: "tankers that Iran says hit mines in Hormuz",
-    what: "Iran's navy and Revolutionary Guard said on 27 December that four oil tankers exploded after hitting mines near the strait. They call the ships \"violating\". The statements name no ships, and no independent confirmation was found.",
-    why: "Mines are cheap to lay and slow to clear, so even the claim can keep ships away. The strait is the only way by sea out of the Persian Gulf. If the mines are real, minesweeping capacity becomes the bottleneck for a large part of the world's oil trade.",
-    watch: "ship names and warnings from the British maritime agency UKMTO, traffic through the strait, and any decision to send minesweepers.",
-    sure: "claim", by: "Iran's navy and Revolutionary Guard",
-    sources: [{ n: "Xinhua, in China Daily", u: "https://www.chinadaily.com.cn/a/202612/27/WS6b30f97ae4b03ebf851a4988.html" }],
+    layer: "conflict-events", from: "2026-12-26", to: "2026-12-30", match: /tankers?.*(mine|Hormuz)|Hormuz.*(tanker|mine)/i,
+    title: "More tankers hit in the Strait of Hormuz", short: "attacks on tankers in the Strait of Hormuz",
+    what: "The British maritime agency UKMTO reports a tanker hit by an unknown projectile on the evening of 28 December, with a fire that was put out, and another on 29 December. Both crews are reported safe. Iran says that several tankers have hit mines, but names no ships. The American treasury secretary calls that a lie, and the US military says it has destroyed an Iranian sea drone that was trying to lay mines.",
+    why: "The strait is the only way by sea out of the Persian Gulf, so each hit raises the risk for the next ship. Brent oil rose to about 91 dollars a barrel on 29 December. Whether mines are there matters a great deal, because they take far longer to clear than a missile takes to land.",
+    watch: "new warnings from UKMTO, proof for or against the mines, and whether shipping companies turn back.",
+    sure: "authority", by: "UKMTO, for the two hits. Who fired is not known, and the mines are Iran's claim",
+    sources: [{ n: "Middle East Eye, 28 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-catches-fire-after-projectile-strike-strait-hormuz" }, { n: "Middle East Eye, 29 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-hit-projectile-strait-hormuz-ukmto-says" }, { n: "Dawn", u: "https://www.dawn.com/news/2054557/oil-prices-rise-as-hormuz-tanker-attacks-revive-supply-concerns" }, { n: "The Defense Post", u: "https://thedefensepost.com/2026/12/25/us-says-iran-is-lying-about-tankers-hitting-mines-in-strait-of-hormuz/" }],
   },
   {
     layer: "conflict-events", from: "2026-12-26", to: "2026-12-27", match: /Hezbollah.*(chief|commander)/i,
@@ -114,5 +123,15 @@ export const NOTES: Note[] = [
     watch: "who Poland names as the attacker, and when gas trading and card payments are back to normal.",
     sure: "authority", by: "Orlen and Poland's digital minister",
     sources: [{ n: "Euronews", u: "https://www.euronews.com/2026/12/18/cyberattack-on-polish-oil-giant-orlen-disrupts-operations-in-three-european-countries" }],
+  },
+];
+
+/** Reports that turned out to be smaller than the rules in impact.ts make them. They stay on the map, below high impact. */
+export const SMALLER: { layer: string; day: string; match: RegExp; why: string; watch: string }[] = [
+  {
+    // https://www.volksstimme.de/panorama/drohne-sorgt-fur-sperrung-am-flughafen-leipzig-halle-4380553
+    layer: "drone-incidents", day: "2026-12-27", match: /Schkeuditz/i,
+    why: "A man flew a drone without permission near Leipzig/Halle airport, and one runway was closed for about half an hour. Police have found the pilot, aged 31, and say that flights were not in danger.",
+    watch: "nothing more is expected from this case.",
   },
 ];

@@ -6,6 +6,8 @@
  * The bar for high: somebody who works in defence would stop what they are doing to read it. Play shows nothing else.
  * When in doubt, an item is elevated. The reason says what is special about this item, from its own data only.
  */
+import { SMALLER } from "./notes.ts";
+
 export type Level = 0 | 1 | 2 | 3;
 export interface Impact { level: Level; why: string; /** What would show that it gets worse, or clearer. */ watch?: string }
 export const LEVELS = ["Other data", "Routine", "Elevated", "High"] as const;
@@ -323,7 +325,8 @@ export function impact(layer: string, p: Props, now = Date.now()): Impact {
   const rule = RULES[layer];
   if (!rule) return { level: 0, why: "" };
   const got = rule.rate(p, p.extra ?? {});
-  const [level, why = rule.why, watch] = Array.isArray(got) ? got : [got];
+  const smaller = SMALLER.find((s) => s.layer === layer && String(p.time ?? "").startsWith(s.day) && s.match.test(String(p.title)));
+  const [level, why = rule.why, watch] = smaller ? [2 as const, smaller.why, smaller.watch] : Array.isArray(got) ? got : [got];
   const t = Date.parse(p.time ?? "");
   // Without a time, or when it is long ago, nobody can say that it matters today.
   if (rule.days && level > 1 && !(now - t <= rule.days * DAY)) return { level: 1, why: rule.why };

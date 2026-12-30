@@ -20,6 +20,7 @@ import { mergeFeatures, planLayers } from "../shared/catalogue.ts";
 import { FOCUS, inFocus } from "../shared/focus.ts";
 import type { Jamming, Targets } from "../shared/country.ts";
 import type { Event, EventSet, HistoryFile } from "../shared/history.ts";
+import { SMALLER } from "../shared/notes.ts";
 import { impact, RULES } from "../shared/impact.ts";
 import { incidents } from "../shared/stories.ts";
 import { tidy } from "../shared/words.ts";
@@ -214,7 +215,8 @@ for (const layer of planLayers(manifest, GROUPS)) {
     log.set(key(e), e);
   }
 }
-const reports = [...log.values()].sort(newest);
+// What turned out to be smaller than first rated does not count as high impact afterwards either.
+const reports = [...log.values()].filter((e) => !SMALLER.some((x) => x.layer === e.k && x.day === e.d && x.match.test(e.t))).sort(newest);
 const event = incidents(reports.map((r) => ({
   l: r.k, t: r.m ?? Date.parse(r.d) / 60_000, at: r.at ?? [NaN, NaN],
   p: { title: r.t, label: r.l, extra: { country: r.c[0] } },

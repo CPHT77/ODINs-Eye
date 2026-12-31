@@ -157,12 +157,14 @@ const MOST = 5;
 /** Below this, a story is not worth a place even on a quiet day. */
 const BAR = 48;
 export const rankOf = (s: Story, now: number) => s.w + (regionOf(s)?.plus ?? (ALLIED.has(s.c ?? "") ? 6 : 0)) - ((now - s.t) / DAY) * 5;
+/** Rationed power after a strike on the grid is part of that story, not a second one. */
+function apart(all: Story[], now: number): Story[] {
+  const strikes = all.filter((s) => s.refs[0].l !== "power-outages" && /power|energy|grid/i.test(`${s.title} ${s.what ?? ""}`) && now - s.t <= 4 * DAY);
+  return all.filter((s) => s.refs[0].l !== "power-outages" || !strikes.some((x) => x.c === s.c));
+}
 /** The stories worth a minute today: at most five, by consequence. `now` in minutes. */
 export function pickBrief(all: Story[], now = Date.now() / 60_000): Story[] {
-  // Rationed power after a strike on the grid is part of that story, not a second one.
-  const strikes = all.filter((s) => s.refs[0].l !== "power-outages" && /power|energy|grid/i.test(s.title) && now - s.t <= 4 * DAY);
-  const told = (s: Story) => s.refs[0].l === "power-outages" && strikes.some((x) => x.c === s.c);
-  return all.filter((s) => !told(s)).filter((s) => s.t <= now && now - s.t <= BRIEF_DAYS * DAY && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now)).slice(0, MOST);
+  return apart(all, now).filter((s) => s.t <= now && now - s.t <= BRIEF_DAYS * DAY && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now)).slice(0, MOST);
 }
 /** The first `n` sentences. */
 export const sentences = (x: string, n: number) => (x.match(/[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]+(?=\s|$)/g) ?? [x]).slice(0, n).join("").trim();
@@ -170,7 +172,7 @@ const list = (x: string[], and = "and") => (x.length < 2 ? (x[0] ?? "") : `${x.s
 /** The situation in the regions that come first, in a sentence or two. */
 export function sumUp(all: Story[], now = Date.now() / 60_000): string {
   const week = all.filter((s) => s.t <= now && now - s.t <= BRIEF_DAYS * DAY);
-  const own = week.filter((s) => regionOf(s) && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now));
+  const own = apart(week, now).filter((s) => regionOf(s) && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now));
   const quiet = NEAR.filter((r) => !r.thin && !week.some((s) => regionOf(s) === r)).map((r) => r.name);
   const none = quiet.length ? ` ${own.length ? "Nothing" : "This week, nothing"} high-impact was reported in ${list(quiet, "or")}.` : "";
   if (!own.length) return none ? none.trim() : "Nothing important happened in these regions this week.";

@@ -367,7 +367,8 @@ describe("decisions", () => {
     const ids = (c: string, title: string) => related({ c, title, short: "" }, DECISIONS).map((x) => x.id);
     expect(ids("PL", "Drone crashed near Lublin")).toContain("pl-border-drones");
     expect(ids("PL", "Train strike")).toEqual([]);
-    expect(ids("FI", "Drone crashed")).toEqual([]);
+    expect(ids("PT", "Drone crashed")).toEqual([]);
+    expect(ids("FI", "Drone crashed")).toEqual(["fi-drone-radar"]);
     expect(ids("DK", "Cyber attack on a power company")).not.toContain("dk-threat-2026");
   });
   it("makes a calendar that ends on the right day, with short lines", () => {

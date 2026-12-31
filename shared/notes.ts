@@ -62,22 +62,31 @@ export const NOTES: Note[] = [
     sources: [{ n: "Euronews", u: "https://www.euronews.com/2026/12/27/prosecutors-release-new-details-after-suspected-russian-drone-crashes-in-poland" }, { n: "European Pravda, on Yahoo", u: "https://www.yahoo.com/news/world/articles/poland-reveals-initial-findings-investigation-093000569.html" }, { n: "GSC Europe", u: "https://www.gscentre.eu/post/flashpoint-hrubieszow-russian-drone-2026-12-26" }],
   },
   {
-    layer: "conflict-events", from: "2026-12-25", to: "2026-12-30", match: /Kyiv.*(missile|truce|ceasefire|energy)|missiles at Kyiv/i,
-    title: "Russian missiles hit Kyiv again, hours before the New Year truce", short: "missile strikes on Kyiv up to the New Year truce",
-    what: "Ballistic missiles struck Kyiv shortly after midnight on 30 December. The city's military administration reports three injured, and the regional governor one dead in Brovary outside the city. Kryvyi Rih lost power after strikes on its energy system, and Odesa had widespread cuts. A 48-hour truce, brokered by the United States, is due to start at 23:01 Kyiv time the same day.",
-    why: "Russia has struck Kyiv and the power supply again and again between the two truces, in midwinter. Some homes in the capital are without power for up to 21 hours a day, which also reaches heating, water and hospitals. A pause of 48 hours gives little time for repairs.",
-    watch: "whether the truce holds until 1 January, whether new strikes follow as soon as it ends, as they did after Christmas, and how many hours a day Kyiv is without power.",
-    sure: "authority", by: "Ukrainian authorities",
-    sources: [{ n: "The Thursday Times", u: "https://thursdaytimes.com/2026/12/30/news/international/russian-missiles-hit-kyiv-ahead-of-new-year-truce-mayor-says/" }, { n: "Kyiv Independent", u: "https://kyivindependent.com/russia-attacks-kyiv-with-ballistic-missiles-strikes-building/" }, { n: "Kyiv Post", u: "https://www.kyivpost.com/post/94190" }],
+    layer: "conflict-events", from: "2026-12-25", to: "2026-12-31", match: /Kyiv.*(missile|truce|ceasefire|energy)|missiles at Kyiv/i,
+    title: "New Year truce begins after a day of heavy strikes on Ukraine", short: "heavy strikes on Ukraine up to the New Year truce",
+    what: "A 48-hour truce, brokered by the United States, began at 23:01 Kyiv time on 30 December. In the last day before it, Russia launched about 55 missiles and nearly 350 drones, according to President Zelenskyy. More than 400,000 households lost power, most of Kyiv went dark, and 223 miners were trapped underground in Kryvyi Rih until they were rescued. One person was killed near Kyiv.",
+    why: "Strikes this large just before a pause leave Ukraine to spend the truce on repairs, in midwinter. The two sides also exchanged 350 prisoners each on the same day, so the talks go on while the attacks do.",
+    watch: "whether the truce holds until the evening of 1 January, whether new strikes follow as soon as it ends, as they did after Christmas, and how much power is back by then.",
+    sure: "authority", by: "Ukrainian authorities. Both militaries confirm the truce",
+    sources: [{ n: "AnewZ", u: "https://anewz.tv/world/world-news/28661/ukraine-and-russia-begin-48-hour-new-year-ceasefire/news" }, { n: "Yahoo News UK", u: "https://uk.news.yahoo.com/ukraine-russia-war-latest-ceasefire-041812376.html" }, { n: "Newswav", u: "https://newswav.com/article/us-brokered-new-year-ceasefire-begins-as-russia-ukraine-trade-blame-for-dea-A2612_JDhovf" }],
   },
   {
-    layer: "conflict-events", from: "2026-12-26", to: "2026-12-30", match: /tankers?.*(mine|Hormuz)|Hormuz.*(tanker|mine)/i,
+    layer: "conflict-events", from: "2026-12-30", to: "2026-12-30", match: /attack on Kursk Oblast killed/i,
+    title: "Russia says a Ukrainian drone attack killed 18 in Lgov", short: "an attack that Russia says killed 18 in Lgov",
+    what: "The governor of Russia's Kursk region says that Ukrainian drones killed 18 people and injured 40 in the town of Lgov on 30 December. He says that a grocery store, a bus station and police buildings were hit. The Kyiv Independent could not verify it, and Ukraine had not commented when the reports were written.",
+    why: "It came hours before the New Year truce, and Russia's foreign ministry says that Kyiv wanted to undermine it. That gives Moscow an argument if the truce breaks down.",
+    watch: "what Ukraine says about the target, and whether Russia uses the attack as a reason to end the truce.",
+    sure: "claim", by: "the governor of the Kursk region",
+    sources: [{ n: "Kyiv Independent", u: "https://kyivindependent.com/russian-governor-claims-ukrainian-attack-on-kursk-oblast-killed-18-injured-40/" }, { n: "Yahoo News UK", u: "https://uk.news.yahoo.com/ukraine-russia-war-latest-ceasefire-041812376.html" }],
+  },
+  {
+    layer: "conflict-events", from: "2026-12-26", to: "2026-12-31", match: /tankers?.*(mine|Hormuz)|Hormuz.*(tanker|mine)/i,
     title: "More tankers hit in the Strait of Hormuz", short: "attacks on tankers in the Strait of Hormuz",
-    what: "The British maritime agency UKMTO reports a tanker hit by an unknown projectile on the evening of 28 December, with a fire that was put out, and another on 29 December. Both crews are reported safe. Iran says that several tankers have hit mines, but names no ships. The American treasury secretary calls that a lie, and the US military says it has destroyed an Iranian sea drone that was trying to lay mines.",
+    what: "The British maritime agency UKMTO reports a tanker hit by an unknown projectile on the evening of 28 December, with a fire that was put out, and another on 29 December. Both crews are reported safe. Iran's navy says that six tankers caught fire within 24 hours up to 31 December. It often blames mines, and names no ships. The American treasury secretary calls that a lie, and the US military says it has destroyed an Iranian sea drone that was trying to lay mines.",
     why: "The strait is the only way by sea out of the Persian Gulf, so each hit raises the risk for the next ship. Brent oil rose to about 91 dollars a barrel on 29 December. Whether mines are there matters a great deal, because they take far longer to clear than a missile takes to land.",
-    watch: "new warnings from UKMTO, proof for or against the mines, and whether shipping companies turn back.",
-    sure: "authority", by: "UKMTO, for the two hits. Who fired is not known, and the mines are Iran's claim",
-    sources: [{ n: "Middle East Eye, 28 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-catches-fire-after-projectile-strike-strait-hormuz" }, { n: "Middle East Eye, 29 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-hit-projectile-strait-hormuz-ukmto-says" }, { n: "Dawn", u: "https://www.dawn.com/news/2054557/oil-prices-rise-as-hormuz-tanker-attacks-revive-supply-concerns" }, { n: "The Defense Post", u: "https://thedefensepost.com/2026/12/25/us-says-iran-is-lying-about-tankers-hitting-mines-in-strait-of-hormuz/" }],
+    watch: "whether the United States goes back to large attacks on Iran, which President Trump is expected to discuss with his security team, and new warnings from UKMTO.",
+    sure: "authority", by: "UKMTO, for the two hits. Who fired is not known, and the six fires and the mines are Iran's claim",
+    sources: [{ n: "Al Jazeera", u: "https://www.aljazeera.com/news/liveblog/2026/12/31/iran-war-live-more-tankers-catch-fire-after-hitting-strait-of-hormuz-mines" }, { n: "Middle East Eye, 28 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-catches-fire-after-projectile-strike-strait-hormuz" }, { n: "Middle East Eye, 29 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-hit-projectile-strait-hormuz-ukmto-says" }, { n: "Dawn", u: "https://www.dawn.com/news/2054557/oil-prices-rise-as-hormuz-tanker-attacks-revive-supply-concerns" }, { n: "The Defense Post", u: "https://thedefensepost.com/2026/12/25/us-says-iran-is-lying-about-tankers-hitting-mines-in-strait-of-hormuz/" }],
   },
   {
     layer: "conflict-events", from: "2026-12-26", to: "2026-12-27", match: /Hezbollah.*(chief|commander)/i,
@@ -128,6 +137,12 @@ export const NOTES: Note[] = [
 
 /** Reports that turned out to be smaller than the rules in impact.ts make them. They stay on the map, below high impact. */
 export const SMALLER: { layer: string; day: string; match: RegExp; why: string; watch: string }[] = [
+  {
+    // https://www.ukrinform.net/rubric-ato/4200330-energy-facility-in-kharkiv-damaged-in-drone-attack.html
+    layer: "conflict-events", day: "2026-12-30", match: /Energy facility in Kharkiv damaged/i,
+    why: "One of many strikes on Ukraine's power supply on the day before the New Year truce. The mayor says that the damage was still being assessed.",
+    watch: "how long the emergency power cuts in Kharkiv last.",
+  },
   {
     // https://www.volksstimme.de/panorama/drohne-sorgt-fur-sperrung-am-flughafen-leipzig-halle-4380553
     layer: "drone-incidents", day: "2026-12-27", match: /Schkeuditz/i,

@@ -43,6 +43,20 @@ export interface Ahead { d: string; to?: string; title: string; note: string; u:
 
 export const DECISIONS: Decision[] = [
   {
+    id: "fi-drone-radar", d: "2026-12-29", c: ["FI"], who: "Finland", themes: ["drones"], stage: "decided",
+    title: "Finland's government approves the purchase of radars against drones",
+    what: "The government has authorised a purchase worth about 80 million euros from the Dutch company Robin Radar Systems. It is part of the programme to develop Finland's air defence. The number of radars and the delivery dates are not public.",
+    why: "Small drones are hard to see for radars built to find aircraft. Finland has a long border with Russia, and in the week before it shot down a Russian cruise missile over its own territory.",
+    sources: [{ n: "Army Technology", u: "https://www.army-technology.com/news/finland-drones-radar-acquisition/" }],
+  },
+  {
+    id: "pl-passive-radars", d: "2026-12-29", c: ["PL"], who: "Poland", themes: ["air"], stage: "contract",
+    title: "Poland buys radars that listen instead of sending",
+    what: "The Armament Agency has signed a contract worth 89 million zloty, about 21 million dollars, with the Polish company XY-Sensing. The radars use radio and television signals that bounce off aircraft, to find small objects that fly low over the eastern border. They are due in service in early 2028.",
+    why: "A radar that sends nothing is hard to find and attack. It can fill gaps at low altitude, where drones cross the border.",
+    sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2026/12/30/poland-xy-sensing-passive-radars/" }],
+  },
+  {
     id: "jp-budget-2027", d: "2026-12-25", c: ["JP"], who: "Japan", themes: ["drones", "industry"], stage: "proposal",
     title: "Japan's Cabinet approves a record defence budget with more for drones",
     what: "The draft for the year from April is more than 13.4 trillion yen, about 77 billion euros. Of that, 400 billion yen is for developing and mass-producing drones for reconnaissance, targeting and attack. The navy gets a new unit for uncrewed vehicles.",

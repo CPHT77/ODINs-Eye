@@ -93,7 +93,8 @@ export function weight(rs: Report[]): number {
       case "merchant-ship-attacks": return 50;
       case "major-cyber-attacks": return (r.p.value >= 5 ? 56 : 46) + (/state/i.test(String(r.p.label)) ? 6 : 0);
       case "power-outages": return 48;
-      case "gps-jamming": return 38;
+      // It is measured every day in the same places. Near Denmark it would be news.
+      case "gps-jamming": return 20;
       default: return 44;
     }
   };

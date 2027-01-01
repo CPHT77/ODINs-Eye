@@ -71,6 +71,13 @@ export const DECISIONS: Decision[] = [
     sources: [{ n: "Defence Matters", u: "https://defencematters.eu/poland-hanna-radar-narew-air-defence-contract/" }],
   },
   {
+    id: "ua-ew-drones-2026", d: "2026-12-22", c: ["UA"], who: "Ukraine", themes: ["ew", "drones"], stage: "contract",
+    title: "Ukraine tripled its orders for electronic warfare in 2026",
+    what: "The defence ministry says that its procurement agency ordered three times as many electronic warfare systems as in 2025, five times as many interceptor drones and 3.3 times as many drones steered through a fibre-optic cable. It gives no numbers or sums.",
+    why: "It shows what the front asks for: more jamming, more drones that hunt drones, and more drones that cannot be jammed. What Ukraine buys today is often what other countries ask for later.",
+    sources: [{ n: "Ministry of Defence of Ukraine", u: "https://mod.gov.ua/en/news/ukraine-drone-procurement-doubled-2026" }, { n: "The Defense Post", u: "https://thedefensepost.com/2026/12/23/ukraine-drone-procurement-2026/" }],
+  },
+  {
     id: "us-ndaa-2027", d: "2026-12-20", c: ["US"], who: "United States", themes: ["industry"], stage: "proposal",
     title: "U.S. Congress ends the year without a defence policy law",
     what: "The House rejected the compromise text of the yearly defence act on 16 December. The Senate failed on 20 December to open debate on its own version. A stopgap law keeps most agencies funded until 19 March 2027.",
@@ -192,9 +199,9 @@ export const DECISIONS: Decision[] = [
   {
     id: "eu-ua-industry", d: "2026-12-17", c: ["UA"], eu: true, who: "European Union and Ukraine", themes: ["industry", "drones", "air"], stage: "agreed",
     title: "EU and Ukraine agree to build drone and missile defences together",
-    what: "Ursula von der Leyen and Volodymyr Zelensky signed a memorandum on joint production of defences against drones and missiles. The Commission moves 1 billion euros from loans into grants that help industry make more, and wants Ukraine to get equipment in 2027.",
+    what: "Ursula von der Leyen and Volodymyr Zelensky signed a memorandum on joint production of defences against drones and missiles. The Commission moves 1 billion euros from loans into grants that help industry make more, and wants Ukraine to get equipment in 2027. Ukraine's government has since approved the draft agreement on how the money is used.",
     why: "Ukraine knows what works against drones, and Europe has the money and the factories. A memorandum is not an order, so the first grants will show how much of it is real.",
-    sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2026/12/17/eu-ukraine-defense-industry-pact/" }],
+    sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2026/12/17/eu-ukraine-defense-industry-pact/" }, { n: "Defence Industry Europe", u: "https://defence-industry.eu/ukraine-will-spend-e1-billion-of-its-eu-defence-loan-on-drones-missiles-and-air-defence-production/" }],
   },
   {
     id: "dk-threat-2026", d: "2026-12-16", c: ["DK"], who: "Denmark's Defence Intelligence Service", themes: ["infrastructure", "cyber", "arctic"], stage: "assessment",

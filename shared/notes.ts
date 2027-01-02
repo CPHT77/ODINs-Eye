@@ -23,8 +23,19 @@ export interface Note {
   /** Who confirmed it, or who claims it. */
   by: string;
   sources: { n: string; u: string }[];
+  /** How grave it is, 0 to 100, when the rules in brief.ts cannot tell from a headline. */
+  w?: number;
 }
 export const NOTES: Note[] = [
+  {
+    layer: "conflict-events", from: "2027-01-01", to: "2027-01-04", match: /\b(US|U\.S\.)\W+(and )?Israel\w*\b.*(strike|attack).*Iran/i, w: 95,
+    title: "The United States and Israel go back to war with Iran", short: "a new American and Israeli attack on Iran",
+    what: "The United States and Israel began large strikes on Iran in the night to 2 January. American officials name nuclear sites, missile and drone sites, command posts and radars as targets. Supreme Leader Mojtaba Khamenei was also a target, and it is not known whether he is alive. Iranian state television confirms that his adviser Saeed Jalili was killed. Iran has fired missiles at Israel, and Saudi Arabia says it stopped five ballistic missiles aimed at al-Kharj, where American troops are based.",
+    why: "The US military calls it major combat operations, so this is not a single strike. Iran can answer against American bases, Gulf states and ships at Hormuz, and airspace is closed in several countries. It also uses up interceptors that Ukraine and Europe are waiting for.",
+    watch: "whether Khamenei is alive and who leads Iran, attacks on ships and oil sites in the Gulf, American losses, and whether flights between Europe and Asia have to take other routes.",
+    sure: "authority", by: "the United States, Israel and Iran. The number of dead is not known",
+    sources: [{ n: "CBS News", u: "https://cbsnews.com/live-updates/us-airstrikes-iran-trump-tehran" }, { n: "Al Jazeera", u: "https://www.aljazeera.com/news/2027/1/1/explosions-heard-in-tehran-mashhad-and-other-iranian-cities" }, { n: "ABC News", u: "https://abcnews.com/International/live-updates/iran-live-updates-bulk-carrier-hit-projectile-strait/?id=139085063" }],
+  },
   {
     layer: "conflict-events", from: "2026-12-29", to: "2026-12-29", match: /Sumy Oblast's energy infrastructure/i,
     title: "Russian strikes kill eight and hit power in nine Ukrainian regions", short: "strikes on the power supply in nine Ukrainian regions",
@@ -62,13 +73,13 @@ export const NOTES: Note[] = [
     sources: [{ n: "Euronews", u: "https://www.euronews.com/2026/12/27/prosecutors-release-new-details-after-suspected-russian-drone-crashes-in-poland" }, { n: "European Pravda, on Yahoo", u: "https://www.yahoo.com/news/world/articles/poland-reveals-initial-findings-investigation-093000569.html" }, { n: "GSC Europe", u: "https://www.gscentre.eu/post/flashpoint-hrubieszow-russian-drone-2026-12-26" }],
   },
   {
-    layer: "conflict-events", from: "2026-12-25", to: "2027-01-01", match: /Kyiv.*(missile|truce|ceasefire|energy)|missiles at Kyiv/i,
-    title: "New Year truce in Ukraine largely holds, but both sides report violations", short: "a New Year truce in Ukraine after heavy strikes",
-    what: "The 48-hour truce runs until 23:01 Kyiv time on 1 January. AFP reporters in Kyiv heard no air raid alerts. Ukraine counts 3,940 Russian violations, mostly drone attacks, and three dead since it began. Russia counts 420 Ukrainian ones. Hours before the truce, Russia had fired about 55 missiles and 350 drones at Ukraine's power supply. President Zelenskyy says that some of the missiles were North Korean.",
-    why: "The long-range strikes have stopped, which gives time to repair the power supply, but the fighting at the front has not. The two sides have also exchanged 700 prisoners each this week, so the talks produce something even without peace.",
-    watch: "whether Russia strikes the power supply as soon as the truce ends, as it did after Christmas. The next truce is planned from 6 to 8 January, and another exchange of prisoners on 7 January.",
-    sure: "several", by: "AFP and others. The numbers of violations are each side's own",
-    sources: [{ n: "ABC News Australia", u: "https://www.abc.net.au/news/2027-01-01/russia-ukraine-truce-accusations-pows-new-year/107549294" }, { n: "AFP, in Taipei Times", u: "https://www.taipeitimes.com/News/front/archives/2027/01/01/2003870428" }, { n: "NK News", u: "https://www.nknews.org/2026/12/russia-fired-north-korean-missiles-in-night-attack-on-ukraine-energy-sites-kyiv/" }, { n: "AnewZ", u: "https://anewz.tv/world/world-news/28661/ukraine-and-russia-begin-48-hour-new-year-ceasefire/news" }],
+    layer: "conflict-events", from: "2026-12-25", to: "2027-01-02", match: /Kyiv.*(missile|truce|ceasefire|energy)|missiles at Kyiv/i,
+    title: "New Year truce in Ukraine ends, with missile alerts within minutes", short: "the end of the New Year truce in Ukraine",
+    what: "The 48-hour truce ran out at 23:01 Kyiv time on 1 January. Ukraine reported a ballistic missile over the Chernihiv region as it ended, and later drones and guided bombs in the east and towards Kyiv. Ukraine says that six civilians were killed on the last day of the truce. Each side accuses the other of thousands of violations. Before the truce, Russia had struck the power supply with about 55 missiles and 350 drones.",
+    why: "The truce stopped the long-range strikes, but not the fighting at the front. That gave two days for repairs to the power supply, and it is now a target again. The war in Iran may also draw attention and air defence missiles away from Ukraine.",
+    watch: "a new large strike on the power supply in the coming nights, and whether the third holiday truce, around 7 January, still goes ahead.",
+    sure: "several", by: "several outlets. The numbers come from each side and could not be checked",
+    sources: [{ n: "The Defense Post", u: "https://thedefensepost.com/2027/01/01/ukraine-reports-ballistic-missile-drones-as-new-year-truce-with-russia-expires/" }, { n: "Kyiv Independent", u: "https://kyivindependent.com/moscow-violates-new-year-ceasefire-over-5-000-times-as-russian-attacks-kill-at-least-6-injure-15-across-ukraine-over-past-day/" }, { n: "AnewZ", u: "https://anewz.tv/world/world-news/28661/ukraine-and-russia-begin-48-hour-new-year-ceasefire/news" }],
   },
   {
     layer: "conflict-events", from: "2026-12-30", to: "2026-12-30", match: /attack on Kursk Oblast killed/i,
@@ -80,13 +91,13 @@ export const NOTES: Note[] = [
     sources: [{ n: "Kyiv Independent", u: "https://kyivindependent.com/russian-governor-claims-ukrainian-attack-on-kursk-oblast-killed-18-injured-40/" }, { n: "AFP, in Taipei Times", u: "https://www.taipeitimes.com/News/front/archives/2027/01/01/2003870428" }, { n: "Yahoo News UK", u: "https://uk.news.yahoo.com/ukraine-russia-war-latest-ceasefire-041812376.html" }],
   },
   {
-    layer: "conflict-events", from: "2026-12-26", to: "2027-01-01", match: /tankers?.*(mine|Hormuz)|Hormuz.*(tanker|mine)/i,
-    title: "More tankers hit at Hormuz while Trump weighs new strikes on Iran", short: "attacks on tankers in the Strait of Hormuz",
-    what: "Iran's military said on 31 December that nine tankers caught fire after hitting mines. Reuters could not verify it, and the US military has disputed such claims before. The British maritime agency UKMTO reports two tankers hit by unknown projectiles on 28 and 29 December. President Trump's security advisers discussed options on 30 December, and he says that nothing is decided. Iran's foreign minister says that the country is ready for war.",
-    why: "The strait is the only way by sea out of the Persian Gulf. Oil rose more than 5 percent on 31 December on the prospect of new American strikes alone. If they come, ships, ports and oil sites around the Gulf are likely targets for an answer.",
-    watch: "Trump's decision, the meeting of five foreign ministers from the region that is reported for Sunday, and new warnings from UKMTO.",
-    sure: "authority", by: "UKMTO, for the two hits. Who fired is not known, and the nine fires and the mines are Iran's claim",
-    sources: [{ n: "Reuters, in Business Standard", u: "https://www.business-standard.com/world-news/iran-says-it-is-ready-for-renewed-war-as-trump-weighs-resuming-strikes-127010100115_1.html" }, { n: "Middle East Eye, 28 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-catches-fire-after-projectile-strike-strait-hormuz" }, { n: "Middle East Eye, 29 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-hit-projectile-strait-hormuz-ukmto-says" }, { n: "The Defense Post", u: "https://thedefensepost.com/2026/12/25/us-says-iran-is-lying-about-tankers-hitting-mines-in-strait-of-hormuz/" }],
+    layer: "conflict-events", from: "2026-12-26", to: "2027-01-02", match: /tankers?.*(mine|Hormuz)|Hormuz.*(tanker|mine)/i,
+    title: "Tankers hit at Hormuz in the days before the new strikes on Iran", short: "attacks on tankers in the Strait of Hormuz",
+    what: "The British maritime agency UKMTO reports tankers hit by unknown projectiles near the strait on 28, 29 and 31 December. Iran's military said on 31 December that nine tankers caught fire after hitting mines. Reuters could not verify it, and the US military has disputed such claims before. Brent oil closed at about 90 dollars a barrel that day, up 7 percent.",
+    why: "The strait is the only way by sea out of the Persian Gulf. Now that the United States and Israel are striking Iran again, ships there are among the easiest targets for an answer.",
+    watch: "new warnings from UKMTO, whether ships stop sailing through the strait, and the oil price when markets open on Monday.",
+    sure: "authority", by: "UKMTO, for the hits. Who fired is not known, and the nine fires and the mines are Iran's claim",
+    sources: [{ n: "Reuters, in Business Standard", u: "https://www.business-standard.com/world-news/iran-says-it-is-ready-for-renewed-war-as-trump-weighs-resuming-strikes-127010100115_1.html" }, { n: "Iran International", u: "https://www.iranintl.com/en/202701029854" }, { n: "Middle East Eye, 28 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-catches-fire-after-projectile-strike-strait-hormuz" }, { n: "Middle East Eye, 29 December", u: "https://www.middleeasteye.net/live-blog/live-blog-update/tanker-hit-projectile-strait-hormuz-ukmto-says" }],
   },
   {
     layer: "conflict-events", from: "2026-12-26", to: "2026-12-27", match: /Hezbollah.*(chief|commander)/i,
@@ -137,6 +148,12 @@ export const NOTES: Note[] = [
 
 /** Reports that turned out to be smaller than the rules in impact.ts make them. They stay on the map, below high impact. */
 export const SMALLER: { layer: string; day: string; match: RegExp; why: string; watch: string }[] = [
+  {
+    // https://kyivindependent.com/moscow-violates-new-year-ceasefire-over-5-000-times-as-russian-attacks-kill-at-least-6-injure-15-across-ukraine-over-past-day/
+    layer: "conflict-events", day: "2027-01-01", match: /16-year-old son of Ukrainian soldier/i,
+    why: "One of six civilians whom Ukraine reports killed on the last day of the New Year truce. The truce stopped the long-range strikes, but not the drones near the front.",
+    watch: "whether the next truce, around 7 January, covers drones near the front better.",
+  },
   {
     // https://www.ukrinform.net/rubric-ato/4200330-energy-facility-in-kharkiv-damaged-in-drone-attack.html
     layer: "conflict-events", day: "2026-12-30", match: /Energy facility in Kharkiv damaged/i,

@@ -133,7 +133,7 @@ export function makeStory(reports: Report[]): Story {
     at: lead.at,
     t: rs[0].t,
     t0: rs.at(-1)!.t,
-    w: weight(rs),
+    w: note?.w ?? weight(rs),
     refs: [lead, ...rs.filter((r) => r !== lead)].map((r) => ({ l: r.l, i: r.i })),
   };
 }
@@ -173,7 +173,8 @@ const list = (x: string[], and = "and") => (x.length < 2 ? (x[0] ?? "") : `${x.s
 /** The situation in the regions that come first, in a sentence or two. */
 export function sumUp(all: Story[], now = Date.now() / 60_000): string {
   const week = all.filter((s) => s.t <= now && now - s.t <= BRIEF_DAYS * DAY);
-  const own = apart(week, now).filter((s) => regionOf(s) && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now));
+  // An event this grave belongs here wherever it happens.
+  const own = apart(week, now).filter((s) => (regionOf(s) || s.w >= 90) && rankOf(s, now) >= BAR).sort((a, b) => rankOf(b, now) - rankOf(a, now));
   const quiet = NEAR.filter((r) => !r.thin && !week.some((s) => regionOf(s) === r)).map((r) => r.name);
   const none = quiet.length ? ` ${own.length ? "Nothing" : "This week, nothing"} high-impact was reported in ${list(quiet, "or")}.` : "";
   if (!own.length) return none ? none.trim() : "Nothing important happened in these regions this week.";
